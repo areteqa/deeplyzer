@@ -5,15 +5,13 @@ const globals = require('../../globals');
 const execUtil = require('../../utils/execUtil');
 
 // agents
-const EnvironmentAgent = require('./env/environmentAgent');
-const PlanAgent = require('./plan/planAgent');
+const RunnerAgent = require('./runner/runnerAgent');
 const GenerateAgent = require('./generate/ganerateAgent');
 const AssessAgent = require('./assess/assessAgent');
 
 class OrchestratorAgent {
     constructor() {
-        this.environmentAgent = new EnvironmentAgent();
-        this.planAgent = new PlanAgent();
+        this.runnerAgent = new RunnerAgent();
         this.generateAgent = new GenerateAgent();
         this.assessAgent = new AssessAgent();
     }
@@ -22,40 +20,35 @@ class OrchestratorAgent {
         Logger.essential("Starting deep analysis orchestrator agent");
 
         for(const workflow of workflows) {
-            const setup = await this.environmentAgent.setup(workflow);
-            if (!setup.complete) {
-                Logger.error(`Setup of required environment for workflow: ${workflow.name} failed.`);
-                continue;
-            }
+            const runner = this.runnerAgent.findRunner(workflow);
 
-            if(setup.environment.workflowRunner == "dynamic") {
-                await this._runDynamicWorkflow(workflow, setup.environment);
+            if(runner.workflowRunner == "dynamic") {
+                await this._runDynamicWorkflow(workflow);
             } else {
-                await this._runOpenPackageWorkflow(workflow, setup.environment);
+                await this._runOpenPackageWorkflow(workflow);
             }        
         }        
     }
 
-    async _runDynamicWorkflow(workflow, environment) {
+    async _runDynamicWorkflow(workflow) {
         let results = [];
 
-        // PLAN
-        let plans = await this.planAgent.plan(workflow.src, environment.runtime);
+        const id = IdUtil.generate();
 
-        for (const plan of plans) {
-            const id = IdUtil.generate();
+        // GENERATE
+        const generateResult = await this.generateAgent.generate(workflow.src, id);
 
-            // GENERATE
-            if (plan.prompt && plan.prompt != "") {
-                await this.generateAgent.generate(plan.prompt, workflow.src, id);
-            }
+        const setup = await this.runnerAgent.setup(generateResult);
+        if (!setup.complete) {
+            Logger.error(`Setup of required runner for workflow: ${workflow.id} failed.`);
+            return;
+        }
 
-            // EXECUTE
-            if (plan.commands && plan.commands.length > 0) {
-                for (const command of plan.commands) {
-                    const result = await execUtil.exec(command, id);
-                    results.push(result);
-                }
+        // EXECUTE
+        if (generateResult.execCommands && generateResult.execCommands.length > 0) {
+            for (const command of generateResult.execCommands) {
+                const result = await execUtil.exec(command, id);
+                results.push(result);
             }
         }
 

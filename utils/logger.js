@@ -19,9 +19,9 @@ class Logger {
 
     if (!this.logPath) return;
 
-    const envLevel = globals.log_level;
+    const logLevel = globals.log_level;
 
-    this.currentLevel = Logger.LEVELS[envLevel] ?? Logger.LEVELS.DETAILED;
+    this.currentLevel = Logger.LEVELS[logLevel] ?? Logger.LEVELS.DETAILED;
 
     fs.mkdirSync(this.logPath, { recursive: true });
   }

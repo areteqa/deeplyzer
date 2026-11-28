@@ -2,7 +2,7 @@ const globals = {
   config: {},
   graphs: [],
   workflows: null,
-  environments: null,
+  runners: null,
   openPackages: []
 };
 

@@ -16,7 +16,7 @@ class SessionManager {
         BUILD_NODES: "build_nodes",
         CONNECT_EDGES: "connect_edges",
         BUILD_WORKFLOWS: "build_workflows",
-        DEFINE_ENVIRONMENTS: "define_environments",
+        DEFINE_ENVIRONMENTS: "identify_runners",
         STATIC_ANALYSIS: "static_analysis",
         DEEP_ANALYSIS: "deep_analysis",
     };

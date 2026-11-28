@@ -10,20 +10,22 @@ class GenerateAgent {
         this.fileUtil = new FileUtil();
     }
 
-    async generate(generatePrompt, src, id) {
-        let outputPrompt = PromptsUtil.read("deep.generate.output");
-        outputPrompt = outputPrompt.replaceAll("***SOURCE***", src);
-        outputPrompt = outputPrompt.replaceAll("***OS***", process.platform);
+    async generate(src, id) {
+        let prompt = PromptsUtil.read("deep.generate");
+        prompt = prompt.replaceAll("***SOURCE***", src);
+        prompt = prompt.replaceAll("***OS***", process.platform);
 
-        const prompt = generatePrompt + "\n\n" + outputPrompt;
         Logger.detailed("Generate Agent Internal Prompt: " + prompt);
 
-        let files = await this.llm.generate({ prompt: prompt, json: true });
-        Logger.detailed("Generate Agent Internal Response: " + JSON.stringify(files));
+        let response = await this.llm.generate({ prompt: prompt, json: true });
+        Logger.detailed("Generate Agent Internal Response: " + JSON.stringify(response));
         
-        files = Array.isArray(files) ? files : [files];
+        this.fileUtil.saveCodeFiles(response.files, id);
 
-        this.fileUtil.saveCodeFiles(files, id);
+        return {
+              runtimeCommands: runtimeCommands,
+              execCommands: execCommands
+        };
     }
 }
 

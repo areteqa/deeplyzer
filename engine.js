@@ -1,6 +1,6 @@
 const GraphService = require('./services/graphService');
 const WorkflowService = require('./services/workflowService');
-const EnvironmentService = require('./services/environmentService');
+const RunnerIdentificationService = require('./services/runnerIdentificationService');
 const StaticAnalyzer = require('./analysis/static/staticAnalyzer');
 const OrchestratorAgent = require('./analysis/deep/orchestratorAgent');
 
@@ -12,7 +12,7 @@ class Engine {
     constructor() {
         this.graphService = new GraphService();
         this.workflowService = new WorkflowService(); 
-        this.environmentService = new EnvironmentService();
+        this.runnerIdentificationService = new RunnerIdentificationService();
         this.staticAnalyzer = new StaticAnalyzer();
 
         this.orchestratorAgent = new OrchestratorAgent();
@@ -45,15 +45,15 @@ class Engine {
 
             this.workflowService.fillSources();
 
-            // step 3: define environments
-            if(SessionManager.checkStage("define_environments")) {
-                globals.environments = await this.environmentService.define();
+            // step 3: identify runners
+            if(SessionManager.checkStage("identify_runners")) {
+                globals.runners = await this.runnerIdentificationService.identify();
 
-                SessionManager.updateStage("define_environments");
+                SessionManager.updateStage("identify_runners");
             }
 
-            if(!globals.environments) {
-                globals.environments = this.environmentService.loadEnvironments();
+            if(!globals.runners) {
+                globals.runners = this.runnerIdentificationService.loadRunners();
             }
 
             // step 4: perform static code analysis
