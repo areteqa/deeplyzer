@@ -47,7 +47,7 @@ class OrchestratorAgent {
         // EXECUTE
         if (generateResult.execCommands && generateResult.execCommands.length > 0) {
             for (const command of generateResult.execCommands) {
-                const result = await this.runnerAgent.execCommand(command, generateResult.path);
+                const result = await this.runnerAgent.execCommand(command, id);
                 results.push(result);
             }
         }

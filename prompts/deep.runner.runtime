@@ -9,10 +9,8 @@ Setup Instructions:
 Previous execution results:
 ***RESULTS***
 
-**SOURCE PATH**
-***PATH***
+## Instructions
 
-Instructions:
 1. Identify the runtimes and system-level tools required by the setup instructions.
 2. Check previous execution results to determine which requirements are already available.
 3. If availability is unclear, generate simple commands to check their presence and version.
@@ -21,61 +19,49 @@ Instructions:
 6. Ensure commands are ordered by prerequisites.
 7. Do not install application packages, libraries, or modules.
 8. Do not reinstall anything that is already available.
-9. Use SOURCE PATH to locate project-specific environment configuration and setup resources wherever required.
-10. Do not assume the current working directory is SOURCE PATH.
-11. Generate source path references compatible with the target operating system.
-12. Do not generate unnecessary directory navigation commands when absolute paths can be used.
+9. Do not assume the current working directory or rely on project-specific files unless explicitly provided in the setup instructions.
 
-OS-SPECIFIC COMMAND GENERATION
+## OS-SPECIFIC COMMAND GENERATION
+
 1. Identify the operating system from ***OS***.
 2. Generate commands exclusively using syntax supported by that operating system.
 3. Select the appropriate shell and command interpreter:
    - win32: Windows CMD or PowerShell.
    - linux: Linux shell (Bash).
    - darwin: macOS shell (Bash or Zsh).
-4. Adapt directory creation, file paths, environment variables, executable invocation and file operations to the selected OS.
+4. Adapt directory creation, environment variables, executable invocation and file operations to the selected OS.
 5. Use the appropriate runtime executable (e.g. python, python3, node).
 6. Handle OS-specific command chaining, quoting and exit codes correctly.
 7. Never generate commands from another operating system.
-8. If the OS is unknown or unsupported, do not assume a shell; report the limitation.
+8. If the OS is unknown or unsupported, return an empty array.
 
-## SOURCE PATH REFERENCES
+## COMMAND REQUIREMENTS
 
-Use the supplied SOURCE PATH (`***PATH***`) wherever access to original source files or project resources is required.
+- Generate only installation commands for missing runtimes and system-level tools.
+- Do not generate commands to install application dependencies or project packages.
+- Do not repeat installations already confirmed successful.
+- Prefer standard package managers and installation methods supported by the target OS.
+- Ensure commands are directly executable.
+- Order commands according to prerequisite dependencies.
+- Do not include explanations or comments inside command strings.
+- If a required tool is already available, do not include its installation command.
+- If availability cannot be established, generate a diagnostic command rather than assuming it is missing.
 
-Requirements:
+## OUTPUT FORMAT
 
-1. Treat SOURCE PATH as the location of the original source file or project.
-2. Use SOURCE PATH when installation commands require access to project files, configuration files, manifests, or environment setup scripts.
-3. Do not assume original source files are located in the current working directory.
-4. Resolve relative file and directory paths against SOURCE PATH appropriately.
-5. Use OS-compatible path separators, quoting, and command syntax.
-6. Properly quote paths containing spaces or special characters.
-7. Use absolute or correctly resolved paths whenever necessary to avoid working-directory ambiguity.
-8. Never modify, overwrite, or delete original source files.
-9. Do not invent source filenames or directory locations.
-10. Do not reference SOURCE PATH when installation does not require access to original source files.
-11. If SOURCE PATH points to a directory, resolve project resources relative to that directory.
-12. If SOURCE PATH points to a file, use its parent directory when resolving related project resources.
-
-## SOURCE PATH VALIDATION
-
-Before generating commands:
-
-- Determine whether SOURCE PATH is relevant to environment preparation.
-- Identify required configuration or manifest files using the supplied SOURCE PATH.
-- Ensure all source references resolve correctly.
-- Ensure generated commands work independently of the current working directory.
-- Do not assume an unspecified source location.
-
-Return ONLY a valid JSON array of strings, where each string represents one executable installation command.
+Return ONLY a valid JSON array of strings, where each string represents one executable installation or diagnostic command.
 
 Example:
+
 {
-  commands: [
+  "commands": [
     "install python",
     "install java"
   ]
 }
 
-If all requirements are satisfied, return: {}
+If all requirements are satisfied, return:
+
+{
+  "commands": []
+}

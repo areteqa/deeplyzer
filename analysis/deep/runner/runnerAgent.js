@@ -40,7 +40,7 @@ class RunnerAgent {
         let results = [], complete = false;
 
         for (let attempts = 0; attempts < 3; attempts++) {
-            results = await this._setupRuntime(generateResult.runtimeCommands, results, generateResult.path);
+            results = await this._setupRuntime(generateResult.runtimeCommands, results);
             const assessment = await this._assessSetupRuntimeResults(generateResult.runtimeCommands, results);
 
             if (assessment) { complete = true; break; }
@@ -55,19 +55,25 @@ class RunnerAgent {
         return { complete: complete }
     }
 
-    async execCommand(command, srcPath) {
-        let result = null, complete = false;
+    async execCommand(command, id) {
+        let result = null, results = [], complete = false;
         let cmd = command;
 
         Logger.detailed("Initiating command execution: " + command);
 
-        for (let attempts = 0; attempts < 3; attempts++) {
-            if (result != null) {
+        for (let attempts = 0; attempts < 5; attempts++) {
+            if (results.length > 0) {
                 let prompt = PromptsUtil.read("deep.runner.command");
+
+                const executionHistory = results.map((item, index) => {
+                    return `COMMAND ${index + 1}: ${item.command}
+                            RESULT ${index + 1}:
+                            ${JSON.stringify(item.result)}`;
+                            }).join("\n\n");
+
                 prompt = prompt.replaceAll("***COMMAND***", JSON.stringify(cmd));
                 prompt = prompt.replaceAll("***OS***", process.platform);
-                prompt = prompt.replaceAll("***RESULT***", JSON.stringify(result));
-                prompt = prompt.replaceAll("***PATH***", JSON.stringify(srcPath));
+                prompt = prompt.replaceAll("***RESULT***", executionHistory);
                 Logger.detailed("Exec command details: " + prompt);
 
                 const response = await this.llm.generate({ prompt: prompt, json: true });
@@ -76,7 +82,11 @@ class RunnerAgent {
                 cmd = response.command;
             }
 
-            result = await execUtil.exec(cmd);
+            result = await execUtil.exec(cmd, id);
+            results.push({
+                command: cmd,
+                result: result
+            });
 
             const assessment = await this._assessExecCommandResults(cmd, result);
 
@@ -106,7 +116,7 @@ class RunnerAgent {
         return results;
     }
 
-    async _setupRuntime(runtimeCommands, existingResults, srcPath) {
+    async _setupRuntime(runtimeCommands, existingResults) {
         let commands = runtimeCommands;
 
         if (existingResults.length > 0) {
@@ -114,7 +124,6 @@ class RunnerAgent {
             prompt = prompt.replaceAll("***RUNTIME_DETAILS***", JSON.stringify(runtimeCommands));
             prompt = prompt.replaceAll("***OS***", process.platform);
             prompt = prompt.replaceAll("***RESULTS***", JSON.stringify(existingResults ?? "NONE"));
-            prompt = prompt.replaceAll("***PATH***", srcPath);
             Logger.detailed("Setup runtime details: " + prompt);
 
             const response = await this.llm.generate({ prompt: prompt, json: true });
