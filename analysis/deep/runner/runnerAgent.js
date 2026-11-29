@@ -37,11 +37,13 @@ class RunnerAgent {
 
     async setup(generateResult) {
         // install runtime
+        let results = [];
+        let complete = false;
         for (let attempts = 0; attempts < 3; attempts++) {
             results = await this._setupRuntime(generateResult.runtimeCommands, results);
             const assessment = await this._assessResults(generateResult.runtimeCommands, results);
 
-            if (assessment) { break; }
+            if (assessment) { complete = true; break; }
         }
 
         /*// install open package if required for the runner

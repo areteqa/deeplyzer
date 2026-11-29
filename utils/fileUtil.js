@@ -18,10 +18,6 @@ class FileUtil {
 
         fs.mkdirSync(root, { recursive: true });
 
-        if (!Array.isArray(files)) {
-            files = [files];
-        }
-
         const savedFiles = [];
 
         for (const file of files) {
@@ -30,10 +26,6 @@ class FileUtil {
             }
 
             const filename = path.basename(file.filename);
-
-            if (filename !== file.filename || !filename.endsWith(".py")) {
-                throw new Error(`Invalid filename: ${file.filename}`);
-            }
 
             let destination = path.resolve(root, filename);
 

@@ -23,8 +23,8 @@ class GenerateAgent {
         this.fileUtil.saveCodeFiles(response.files, id);
 
         return {
-              runtimeCommands: runtimeCommands,
-              execCommands: execCommands
+              runtimeCommands: response.runtimeCommands,
+              execCommands: response.execCommands
         };
     }
 }
