@@ -8,6 +8,10 @@ class FileUtil {
         this._ensureDirectory();
     }
 
+    getSourcePath(outputDir){
+        return path.resolve(this.baseDir, "src", outputDir);
+    }
+
     saveCodeFiles(files, outputDir) {
         const root = path.resolve(this.baseDir, "src", outputDir);
         const srcDir = path.resolve(this.baseDir, "src");

@@ -9,6 +9,9 @@ Setup Instructions:
 Previous execution results:
 ***RESULTS***
 
+**SOURCE PATH**
+***PATH***
+
 Instructions:
 1. Identify the runtimes and system-level tools required by the setup instructions.
 2. Check previous execution results to determine which requirements are already available.
@@ -18,6 +21,10 @@ Instructions:
 6. Ensure commands are ordered by prerequisites.
 7. Do not install application packages, libraries, or modules.
 8. Do not reinstall anything that is already available.
+9. Use SOURCE PATH to locate project-specific environment configuration and setup resources wherever required.
+10. Do not assume the current working directory is SOURCE PATH.
+11. Generate source path references compatible with the target operating system.
+12. Do not generate unnecessary directory navigation commands when absolute paths can be used.
 
 OS-SPECIFIC COMMAND GENERATION
 1. Identify the operating system from ***OS***.
@@ -31,6 +38,35 @@ OS-SPECIFIC COMMAND GENERATION
 6. Handle OS-specific command chaining, quoting and exit codes correctly.
 7. Never generate commands from another operating system.
 8. If the OS is unknown or unsupported, do not assume a shell; report the limitation.
+
+## SOURCE PATH REFERENCES
+
+Use the supplied SOURCE PATH (`***PATH***`) wherever access to original source files or project resources is required.
+
+Requirements:
+
+1. Treat SOURCE PATH as the location of the original source file or project.
+2. Use SOURCE PATH when installation commands require access to project files, configuration files, manifests, or environment setup scripts.
+3. Do not assume original source files are located in the current working directory.
+4. Resolve relative file and directory paths against SOURCE PATH appropriately.
+5. Use OS-compatible path separators, quoting, and command syntax.
+6. Properly quote paths containing spaces or special characters.
+7. Use absolute or correctly resolved paths whenever necessary to avoid working-directory ambiguity.
+8. Never modify, overwrite, or delete original source files.
+9. Do not invent source filenames or directory locations.
+10. Do not reference SOURCE PATH when installation does not require access to original source files.
+11. If SOURCE PATH points to a directory, resolve project resources relative to that directory.
+12. If SOURCE PATH points to a file, use its parent directory when resolving related project resources.
+
+## SOURCE PATH VALIDATION
+
+Before generating commands:
+
+- Determine whether SOURCE PATH is relevant to environment preparation.
+- Identify required configuration or manifest files using the supplied SOURCE PATH.
+- Ensure all source references resolve correctly.
+- Ensure generated commands work independently of the current working directory.
+- Do not assume an unspecified source location.
 
 Return ONLY a valid JSON array of strings, where each string represents one executable installation command.
 

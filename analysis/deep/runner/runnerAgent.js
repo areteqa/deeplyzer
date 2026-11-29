@@ -35,13 +35,13 @@ class RunnerAgent {
         );
     }
 
-    async setup(generateResult) {
+    async setupRuntime(generateResult) {
         // install runtime
-        let results = [];
-        let complete = false;
+        let results = [], complete = false;
+
         for (let attempts = 0; attempts < 3; attempts++) {
-            results = await this._setupRuntime(generateResult.runtimeCommands, results);
-            const assessment = await this._assessResults(generateResult.runtimeCommands, results);
+            results = await this._setupRuntime(generateResult.runtimeCommands, results, generateResult.path);
+            const assessment = await this._assessSetupRuntimeResults(generateResult.runtimeCommands, results);
 
             if (assessment) { complete = true; break; }
         }
@@ -51,6 +51,35 @@ class RunnerAgent {
         if (workflowRunnerPackage) {
             results = await this._setupOpenPackage(workflowRunnerPackage.name, workflowRunnerPackage.installations);
         }*/
+
+        return { complete: complete }
+    }
+
+    async execCommand(command, srcPath) {
+        let result = null, complete = false;
+        let cmd = command;
+
+        for (let attempts = 0; attempts < 3; attempts++) {
+            if (result != null) {
+                let prompt = PromptsUtil.read("deep.runner.command");
+                prompt = prompt.replaceAll("***COMMAND***", JSON.stringify(cmd));
+                prompt = prompt.replaceAll("***OS***", process.platform);
+                prompt = prompt.replaceAll("***RESULT***", JSON.stringify(result));
+                prompt = prompt.replaceAll("***PATH***", JSON.stringify(srcPath));
+                Logger.detailed("Exec command details: " + prompt);
+
+                const response = await this.llm.generate({ prompt: prompt, json: true });
+                Logger.detailed("Command Generated: " + JSON.stringify(response));
+
+                cmd = response.command;
+            }
+
+            result = await execUtil.exec(cmd);
+
+            const assessment = await this._assessExecCommandResults(cmd, result);
+
+            if (assessment) { complete = true; break; }
+        }
 
         return { complete: complete }
     }
@@ -75,7 +104,7 @@ class RunnerAgent {
         return results;
     }
 
-    async _setupRuntime(runtimeCommands, existingResults) {
+    async _setupRuntime(runtimeCommands, existingResults, srcPath) {
         let commands = runtimeCommands;
 
         if (existingResults.length > 0) {
@@ -83,6 +112,7 @@ class RunnerAgent {
             prompt = prompt.replaceAll("***RUNTIME_DETAILS***", JSON.stringify(runtimeCommands));
             prompt = prompt.replaceAll("***OS***", process.platform);
             prompt = prompt.replaceAll("***RESULTS***", JSON.stringify(existingResults ?? "NONE"));
+            prompt = prompt.replaceAll("***PATH***", srcPath);
             Logger.detailed("Setup runtime details: " + prompt);
 
             const response = await this.llm.generate({ prompt: prompt, json: true });
@@ -101,14 +131,26 @@ class RunnerAgent {
         return results;
     }
 
-    async _assessResults(runtimeDetails, results) {
-        let prompt = PromptsUtil.read("deep.runner.assess");
+    async _assessSetupRuntimeResults(runtimeDetails, results) {
+        let prompt = PromptsUtil.read("deep.runner.assess.runtime");
         prompt = prompt.replaceAll("***RUNTIME_DETAILS***", runtimeDetails);
         prompt = prompt.replaceAll("***RESULTS***", JSON.stringify(results ?? "NONE"));
-        Logger.detailed("Setup runtime details: " + prompt);
+        Logger.detailed("Assess runtime setup details: " + prompt);
 
         const response = await this.llm.generate({ prompt: prompt, text: true });
         Logger.detailed("Setup Exit: " + response);
+
+        return String(response || "").trim().toUpperCase() === "TRUE";
+    }
+
+    async _assessExecCommandResults(command, results) {
+        let prompt = PromptsUtil.read("deep.runner.assess.command");
+        prompt = prompt.replaceAll("***COMMAND***", command);
+        prompt = prompt.replaceAll("***RESULTS***", JSON.stringify(results ?? "NONE"));
+        Logger.detailed("Assess run command details: " + prompt);
+
+        const response = await this.llm.generate({ prompt: prompt, text: true });
+        Logger.detailed("Exec Exit: " + response);
 
         return String(response || "").trim().toUpperCase() === "TRUE";
     }

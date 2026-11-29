@@ -38,16 +38,16 @@ class OrchestratorAgent {
         // GENERATE
         const generateResult = await this.generateAgent.generate(workflow.src, id);
 
-        const setup = await this.runnerAgent.setup(generateResult);
+        const setup = await this.runnerAgent.setupRuntime(generateResult);
         if (!setup.complete) {
-            Logger.error(`Setup of required runner for workflow: ${workflow.id} failed.`);
+            Logger.error(`Setup of runtime for workflow: ${workflow.id} failed.`);
             return;
         }
 
         // EXECUTE
         if (generateResult.execCommands && generateResult.execCommands.length > 0) {
             for (const command of generateResult.execCommands) {
-                const result = await execUtil.exec(command, id);
+                const result = await this.runnerAgent.execCommand(command, generateResult.path);
                 results.push(result);
             }
         }

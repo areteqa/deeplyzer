@@ -11,9 +11,12 @@ class GenerateAgent {
     }
 
     async generate(src, id) {
+        const srcPath = this.fileUtil.getSourcePath(id);
+
         let prompt = PromptsUtil.read("deep.generate");
         prompt = prompt.replaceAll("***SOURCE***", src);
         prompt = prompt.replaceAll("***OS***", process.platform);
+        prompt = prompt.replaceAll("***PATH***", srcPath);
 
         Logger.detailed("Generate Agent Internal Prompt: " + prompt);
 
@@ -24,7 +27,8 @@ class GenerateAgent {
 
         return {
               runtimeCommands: response.runtimeCommands,
-              execCommands: response.execCommands
+              execCommands: response.execCommands,
+              path: srcPath
         };
     }
 }

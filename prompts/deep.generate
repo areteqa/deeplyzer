@@ -12,6 +12,9 @@ Your objective is to understand the intended functionality, implement it complet
 **OPERATING SYSTEM**
 ***OS***
 
+**SOURCE PATH**
+***PATH***
+
 ## 1. OBJECTIVE
 
 Analyze the supplied SOURCE and generate the minimum number of files required to implement and validate its intended functionality.
@@ -216,6 +219,33 @@ Requirements:
 - Do not include environment installation or setup commands.
 - Do not assume that scripts have already been executed.
 - Return an empty array only when no execution is required.
+
+### 4.3 SOURCE PATH REFERENCES
+
+All generated `runtimeCommands` and `execCommands` must correctly reference the supplied SOURCE PATH (`***SRCPATH***`) wherever access to the original source files is required.
+
+Requirements:
+
+1. Treat `SOURCE PATH` as the location of the original supplied source file or project.
+2. Use the supplied SOURCE PATH when generated commands need to read, execute, import, inspect, or otherwise access original source files.
+3. Do not assume the original source files are located in the current working directory.
+4. Use the appropriate path syntax for the target operating system.
+5. Quote paths containing spaces or special characters.
+6. Use absolute or correctly resolved paths when necessary to avoid working-directory ambiguity.
+7. Preserve the original source files. Do not overwrite, modify, or delete them unless explicitly required by the SOURCE.
+8. When multiple source files are involved, resolve their paths relative to SOURCE PATH appropriately.
+9. Do not reference SOURCE PATH when a command only needs to access newly generated files and no original source files are required.
+10. Never invent source filenames or directory locations.
+
+### Completeness Check — Commands
+
+Add the following checks:
+
+20. All commands reference SOURCE PATH wherever original source files are required.
+21. Source paths are correctly resolved and quoted for the target operating system.
+22. No command incorrectly assumes original source files are in the current working directory.
+
+Renumber subsequent completeness-check items accordingly.
 
 ## 5. OPERATING SYSTEM COMPATIBILITY
 
