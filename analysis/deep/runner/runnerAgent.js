@@ -59,6 +59,8 @@ class RunnerAgent {
         let result = null, complete = false;
         let cmd = command;
 
+        Logger.detailed("Initiating command execution: " + command);
+
         for (let attempts = 0; attempts < 3; attempts++) {
             if (result != null) {
                 let prompt = PromptsUtil.read("deep.runner.command");

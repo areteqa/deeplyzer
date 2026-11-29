@@ -41,7 +41,9 @@ class Logger {
   static _write(level, message) {
     if (Logger.LEVELS[level] > this.currentLevel) return;
 
-    const logLine = `[${new Date().toISOString()}] ` + `[${level}] ${JSON.stringify(message)}`;
+    const formattedMessage = typeof message === 'string' ? message : JSON.stringify(message);
+
+    const logLine = `[${new Date().toISOString()}] [${level}] ${formattedMessage}`;
 
     // Console logging (DETAILED is suppressed)
     switch (level) {
