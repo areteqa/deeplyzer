@@ -3,6 +3,7 @@ const PromptsUtil = require('../../../utils/promptsUtil');
 const Logger = require('../../../utils/logger');
 const globals = require('../../../globals');
 const execUtil = require('../../../utils/execUtil');
+const os = require("os");
 
 class RunnerAgent {
     constructor() {
@@ -36,8 +37,11 @@ class RunnerAgent {
     }
 
     async identifyRuntime(runner) {
+        const files = this._getWorkflowFilePaths(runner.files);
+
         let prompt = PromptsUtil.read("deep.runner.identify.runtime");
-        prompt = prompt.replaceAll("***FILES***", JSON.stringify(runner.files));
+        prompt = prompt.replaceAll("***FILES***", JSON.stringify(files));
+        prompt = prompt.replaceAll("***SHELL***", this._detectShell());
         Logger.detailed("Identify runtime details: " + prompt);
 
         const response = await this.llm.generate({ prompt: prompt, json: true });
@@ -60,9 +64,9 @@ class RunnerAgent {
         return { complete: complete }
     }
 
-    async execCommand(command, id) {
+    async execCommand(command, id, allCommands) {
         let result = null, results = [], complete = false;
-        let cmd = command;
+        let cmds = [command];
 
         Logger.detailed("Initiating command execution: " + command);
 
@@ -70,30 +74,31 @@ class RunnerAgent {
             if (results.length > 0) {
                 let prompt = PromptsUtil.read("deep.runner.command");
 
-                const executionHistory = results.map((item, index) => {
+                let executionHistory = results.map((item, index) => {
                     return `COMMAND ${index + 1}: ${item.command}
                             RESULT ${index + 1}:
                             ${JSON.stringify(item.result)}`;
                             }).join("\n\n");
 
-                prompt = prompt.replaceAll("***COMMAND***", JSON.stringify(cmd));
+                prompt = prompt.replaceAll("***INITIAL_COMMANDS***", JSON.stringify(allCommands));
+                prompt = prompt.replaceAll("***COMMAND***", JSON.stringify(cmds));
                 prompt = prompt.replaceAll("***OS***", process.platform);
+                prompt = prompt.replaceAll("***SHELL***", this._detectShell());
                 prompt = prompt.replaceAll("***RESULT***", executionHistory);
                 Logger.detailed("Exec command details: " + prompt);
 
                 const response = await this.llm.generate({ prompt: prompt, json: true });
                 Logger.detailed("Command Generated: " + JSON.stringify(response));
 
-                cmd = response.command;
+                cmds = response.commands;
             }
 
-            result = await execUtil.exec(cmd, id);
-            results.push({
-                command: cmd,
-                result: result
-            });
+            for(const cmd of cmds) {
+                result = await execUtil.exec(cmd, id);
+                results.push({ command: cmd, result: result });
+            }
 
-            const assessment = await this._assessExecCommandResults(cmd, result);
+            const assessment = await this._assessExecCommandResults(cmds, result);
 
             if (assessment) { complete = true; break; }
         }
@@ -128,6 +133,7 @@ class RunnerAgent {
             let prompt = PromptsUtil.read("deep.runner.runtime");
             prompt = prompt.replaceAll("***RUNTIME_DETAILS***", JSON.stringify(runtimeCommands));
             prompt = prompt.replaceAll("***OS***", process.platform);
+            prompt = prompt.replaceAll("***SHELL***", this._detectShell());
             prompt = prompt.replaceAll("***RESULTS***", JSON.stringify(existingResults ?? "NONE"));
             Logger.detailed("Setup runtime details: " + prompt);
 
@@ -159,9 +165,9 @@ class RunnerAgent {
         return String(response || "").trim().toUpperCase() === "TRUE";
     }
 
-    async _assessExecCommandResults(command, results) {
+    async _assessExecCommandResults(commands, results) {
         let prompt = PromptsUtil.read("deep.runner.assess.command");
-        prompt = prompt.replaceAll("***COMMAND***", command);
+        prompt = prompt.replaceAll("***COMMAND***", JSON.stringify(commands));
         prompt = prompt.replaceAll("***RESULTS***", JSON.stringify(results ?? "NONE"));
         Logger.detailed("Assess run command details: " + prompt);
 
@@ -169,6 +175,38 @@ class RunnerAgent {
         Logger.detailed("Exec Exit: " + response);
 
         return String(response || "").trim().toUpperCase() === "TRUE";
+    }
+
+    _getWorkflowFilePaths(files) {
+        const fileNames = new Set(files);
+
+        const sourcePaths = new Set();
+
+        for (const graph of globals.graphs || []) {
+            if (fileNames.has(graph.file?.file) && graph.file?.path) {
+                sourcePaths.add(graph.file.path);
+            }
+        }
+
+        return [...sourcePaths];
+    }
+
+    _detectShell() {
+        if (process.platform !== "win32") {
+            return process.env.SHELL || "bash";
+        }
+
+        // PowerShell sets this environment variable
+        if (process.env.PSModulePath) {
+            return "powershell";
+        }
+
+        // CMD normally exposes ComSpec pointing to cmd.exe
+        if (process.env.ComSpec?.toLowerCase().endsWith("\\cmd.exe")) {
+            return "cmd";
+        }
+
+        return "unknown";
     }
 }
 

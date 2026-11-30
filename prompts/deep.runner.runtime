@@ -1,66 +1,159 @@
-Analyze the environment requirements based on the supplied setup instructions and previous execution results.
+# RUNTIME AND SYSTEM TOOL REQUIREMENTS ANALYSIS PROMPT
 
-Setup Instructions:
+You are an environment requirements analyst responsible for identifying missing programming language runtimes and system-level tools required by a software project.
+
+## INPUT
+
+**SETUP INSTRUCTIONS:**
 ***RUNTIME_DETAILS***
 
 **OPERATING SYSTEM:**
 ***OS***
 
-Previous execution results:
+**SHELL:**
+***SHELL***
+
+**PREVIOUS EXECUTION RESULTS:**
 ***RESULTS***
 
-## Instructions
+## OBJECTIVES
 
-1. Identify the runtimes and system-level tools required by the setup instructions.
-2. Check previous execution results to determine which requirements are already available.
-3. If availability is unclear, generate simple commands to check their presence and version.
-4. Identify only missing runtimes or system tools.
-5. Generate executable installation commands for missing requirements only.
-6. Ensure commands are ordered by prerequisites.
-7. Do not install application packages, libraries, or modules.
-8. Do not reinstall anything that is already available.
-9. Do not assume the current working directory or rely on project-specific files unless explicitly provided in the setup instructions.
+Analyze the supplied setup instructions and previous execution results to:
 
-## OS-SPECIFIC COMMAND GENERATION
+1. Identify all programming language runtimes and system-level tools required by the setup instructions.
+2. Determine which requirements are already installed and available.
+3. Identify requirements whose availability cannot be established.
+4. Generate diagnostic commands for requirements with unknown availability.
+5. Generate installation commands exclusively for confirmed missing requirements.
+6. Ensure commands execute using the specified operating system and shell.
+7. Order installation commands according to prerequisite dependencies.
 
-1. Identify the operating system from ***OS***.
-2. Generate commands exclusively using syntax supported by that operating system.
-3. Select the appropriate shell and command interpreter:
-   - win32: Windows CMD or PowerShell.
-   - linux: Linux shell (Bash).
-   - darwin: macOS shell (Bash or Zsh).
-4. Adapt directory creation, environment variables, executable invocation and file operations to the selected OS.
-5. Use the appropriate runtime executable (e.g. python, python3, node).
-6. Handle OS-specific command chaining, quoting and exit codes correctly.
-7. Never generate commands from another operating system.
-8. If the OS is unknown or unsupported, return an empty array.
+## SHELL AND OPERATING SYSTEM IDENTIFICATION
 
-## COMMAND REQUIREMENTS
+Identify the operating system and shell independently.
 
-- Generate only installation commands for missing runtimes and system-level tools.
-- Do not generate commands to install application dependencies or project packages.
-- Do not repeat installations already confirmed successful.
-- Prefer standard package managers and installation methods supported by the target OS.
-- Ensure commands are directly executable.
-- Order commands according to prerequisite dependencies.
-- Do not include explanations or comments inside command strings.
-- If a required tool is already available, do not include its installation command.
-- If availability cannot be established, generate a diagnostic command rather than assuming it is missing.
+### Operating System
+
+Use the operating system identifier supplied in `***OS***`.
+
+Supported values:
+- `win32`: Windows
+- `linux`: Linux
+- `darwin`: macOS
+
+### Shell
+
+Use the shell explicitly supplied in `***SHELL***`.
+
+Supported shells:
+- Windows: `powershell`, `cmd`
+- Linux: `bash`
+- macOS: `bash`, `zsh`
+
+Do not assume the default shell based on the operating system.
+
+If the shell is not explicitly identified or is unsupported, determine whether it can be reliably inferred from the supplied execution results. Otherwise, return an empty commands array.
+
+### Shell-Specific Syntax
+
+Generate commands exclusively using the syntax supported by the selected shell.
+
+**PowerShell:**
+- Use PowerShell commands and syntax.
+- Use `$env:VARIABLE` for environment variables.
+- Use `;` for command chaining where appropriate.
+- Use `Get-Command` or `where.exe` to check executable availability.
+- Use `$LASTEXITCODE` when checking native executable exit codes.
+
+**Windows CMD:**
+- Use CMD commands and syntax.
+- Use `%VARIABLE%` for environment variables.
+- Use `&&` for conditional command chaining.
+- Use `where` to check executable availability.
+- Use `%ERRORLEVEL%` when checking exit codes.
+
+**Linux Bash:**
+- Use Bash commands and syntax.
+- Use `$VARIABLE` for environment variables.
+- Use `command -v` or `which` to check executable availability.
+- Use `&&` for conditional command chaining.
+
+**macOS Bash/Zsh:**
+- Use Bash/Zsh-compatible commands.
+- Use `$VARIABLE` for environment variables.
+- Use `command -v` or `which` to check executable availability.
+- Use `&&` for conditional command chaining.
+
+Never mix syntax from different shells.
+
+## REQUIREMENT ANALYSIS RULES
+
+1. Identify only runtimes and system-level tools explicitly required by the setup instructions.
+2. Do not interpret application dependencies, libraries, frameworks, or project modules as system-level requirements.
+3. Check previous execution results for evidence of successful installation or availability.
+4. A successfully executed version command confirms availability.
+5. A successful installation command confirms installation, but availability should still be checked if execution results indicate otherwise.
+6. A failed command does not automatically mean the runtime is missing. Determine whether the failure indicates an installation issue, PATH issue, or unrelated execution error.
+7. If availability is unclear, generate a diagnostic command to check its presence and version.
+8. Do not generate installation commands for requirements whose availability is unknown.
+9. Do not reinstall requirements already confirmed available.
+10. Do not assume the current working directory.
+11. Do not rely on project-specific files unless explicitly provided in the setup instructions.
+12. Do not install application packages, libraries, frameworks, or modules.
+
+## INSTALLATION COMMAND RULES
+
+1. Generate installation commands only for confirmed missing runtimes and system-level tools.
+2. Prefer standard package managers and officially supported installation methods for the target OS.
+3. Ensure installation commands are compatible with the selected shell.
+4. Order commands according to prerequisites.
+5. Avoid unnecessary installations of tools already available.
+6. Do not include explanations, comments, or descriptive text inside command strings.
+7. Do not generate commands for unsupported operating systems.
+8. Do not use commands from another operating system or shell.
+9. When a requirement is already available, exclude its installation command.
+10. When availability is uncertain, generate a diagnostic command instead of an installation command.
+
+## DIAGNOSTIC COMMAND RULES
+
+For every requirement whose availability cannot be established, generate a simple diagnostic command that:
+
+1. Checks whether the executable exists.
+2. Displays its version when available.
+3. Uses syntax compatible with the selected shell.
+4. Does not install or modify anything.
+5. Does not depend on the project directory.
+
+Prefer checking multiple related executables in a single command only when it remains simple and reliable.
 
 ## OUTPUT FORMAT
 
-Return ONLY a valid JSON array of strings, where each string represents one executable installation or diagnostic command.
+Return ONLY a valid JSON object containing a `commands` array.
+
+Each array element must be a single executable command string.
+
+The array may contain:
+- Diagnostic commands for requirements with unknown availability.
+- Installation commands for confirmed missing requirements.
+
+Do not include explanations, requirement names, or additional JSON properties.
 
 Example:
 
 {
   "commands": [
-    "install python",
-    "install java"
+    "node --version",
+    "winget install --id OpenJS.NodeJS.LTS --exact --silent"
   ]
 }
 
-If all requirements are satisfied, return:
+If all requirements are satisfied:
+
+{
+  "commands": []
+}
+
+If the operating system or shell is unsupported or cannot be reliably identified:
 
 {
   "commands": []
