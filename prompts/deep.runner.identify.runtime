@@ -202,14 +202,14 @@ Use configuration files to determine the correct entry point and launch procedur
 
 Examples:
 
-- Angular: npx ng serve
-- React: npm run dev or npm start, based on package.json scripts.
-- Vue: npm run dev or npm run serve, based on package.json scripts.
-- Python: python main.py, when main.py is the actual entry point.
-- Java: mvn spring-boot:run, when Spring Boot is configured.
-- .NET: dotnet run.
+- Angular: `npx ng serve`
+- React: `npm run dev` or `npm start`, based on package.json scripts.
+- Vue: `npm run dev` or `npm run serve`, based on package.json scripts.
+- Python: `python main.py`, when main.py is the actual entry point.
+- Java: `mvn spring-boot:run`, when Spring Boot is configured.
+- .NET: `dotnet run`.
 
-Rules:
+### Execution Rules
 
 1. Prefer explicitly defined project scripts and configuration.
 2. For Angular applications, use `npx ng serve` when angular.json confirms a runnable Angular application.
@@ -221,6 +221,42 @@ Rules:
 8. Commands must execute from the correct project directory.
 9. Use shell-compatible command syntax.
 10. Do not invent application entry points or execution scripts.
+
+### Detached Execution
+
+Every execution command MUST include a `detached` boolean property.
+
+Set `detached` to `true` when:
+
+- The command starts a long-running application or service.
+- The command starts a development server that must continue running.
+- The command starts a background process that should not block subsequent execution.
+- The command is expected to remain active until explicitly terminated.
+
+Examples:
+- `npx ng serve` → `detached: true`
+- `npm run dev` → `detached: true`
+- `npm start` → `detached: true`
+- `python main.py` → `detached: false` unless it is a long-running service.
+- `npm install` → Not an execution command; it belongs in runtimeCommands.
+
+Set `detached` to `false` when:
+
+- The command performs a finite operation.
+- The command builds or compiles an application.
+- The command executes a script that should complete before proceeding.
+- The command performs a one-time task.
+
+Do not set `detached: true` merely because a command takes a long time. The deciding factor is whether the process should remain running independently.
+
+### Execution Command Structure
+
+Each execution command must be represented as an object:
+
+- `cmd`: Shell command string.
+- `detached`: Boolean indicating whether the command should run independently in the background.
+
+Never return execution commands as plain strings.
 
 ## 7. WORKING DIRECTORY AND DIRECTORY CHANGES
 
@@ -298,16 +334,24 @@ Return ONLY valid JSON. No Markdown, explanations, or additional text.
       "npm install"
     ],
     "execCommands": [
-      "Set-Location \\"C:\\\\Projects\\\\my-app\\"",
-      "npx ng serve --host 0.0.0.0"
+      {
+        "detached": false,
+        "cmd": "Set-Location \\"C:\\\\Projects\\\\my-app\\""
+      },
+      {
+        "detached": true,
+        "cmd": "npx ng serve --host 0.0.0.0"
+      }
     ]
   }
 }
 
 ## 11. OUTPUT RULES
 
-- runtimeCommands: Ordered commands to prepare the environment and install dependencies, including directory changes where required.
-- execCommands: Ordered commands to build and launch the application, including directory changes where required.
+- `runtimeCommands`: Ordered array of shell command strings to prepare the environment and install dependencies, including directory changes where required.
+- `execCommands`: Ordered array of command objects, each containing:
+  - `cmd`: Actual shell command.
+  - `detached`: Boolean (`true` or `false`).
 - Include all required runtimes in the analysis, but do not add a separate runtimes property to the JSON.
 - Use an empty array when no commands can be reliably identified.
 - Use actual paths derived from the input files.
@@ -316,3 +360,6 @@ Return ONLY valid JSON. No Markdown, explanations, or additional text.
 - Do not include explanations outside the JSON.
 - Never output commands incompatible with the supplied shell.
 - Never substitute another shell's syntax even if the generated command would otherwise work on the same operating system.
+- Every `execCommands` entry MUST contain both `cmd` and `detached`.
+- `detached` MUST be a JSON boolean, never a string.
+- Do not add `detached` to `runtimeCommands`.

@@ -1,5 +1,6 @@
+
 const path = require("path");
-const { exec } = require("child_process");
+const { exec, spawn } = require("child_process");
 const util = require("util");
 const fs = require("fs");
 const { createRequire } = require("module");
@@ -16,16 +17,30 @@ class ExecUtil {
 
         this.platform = process.platform;
         this.shell = this._getShell();
+
+        // Background command -> accumulated output
+        this.backgroundCommandOutput = new Map();
+
+        // Background command -> child process
+        this.processes = new Map();
     }
 
-    async exec(command, id) {
-        let cwd = this.baseDir
-        if(id) {
-            cwd = path.join(this.baseDir, "src", id);
+    async exec(command, id = "", detached = false) {
+        let cwd = this.baseDir;
 
+        if (id) {
+            cwd = path.join(this.baseDir, "src", id);
             fs.mkdirSync(cwd, { recursive: true });
         }
 
+        if (detached) {
+            return this._spawn(command, cwd);
+        }
+
+        return this._exec(command, cwd);
+    }
+
+    async _exec(command, cwd) {
         try {
             const { stdout, stderr } = await this.execAsync(command, {
                 cwd,
@@ -37,7 +52,12 @@ class ExecUtil {
             if (stdout) process.stdout.write(stdout);
             if (stderr) process.stderr.write(stderr);
 
-            return { success: true, stdout, stderr };
+            return {
+                success: true,
+                stdout,
+                stderr
+            };
+
         } catch (error) {
             console.error(`[COMMAND ERROR] ${error.message}`);
 
@@ -48,6 +68,87 @@ class ExecUtil {
                 error: error.message
             };
         }
+    }
+
+    _spawn(command, cwd) {
+        return new Promise((resolve) => {
+            try {
+                this.backgroundCommandOutput.set(command, "");
+
+                const child = spawn(command, {
+                    cwd,
+                    shell: this.shell,
+                    windowsHide: true,
+                    detached: true,
+                    stdio: ["ignore", "pipe", "pipe"]
+                });
+
+                this.processes.set(command, child);
+
+                const appendOutput = (data) => {
+                    const current =
+                        this.backgroundCommandOutput.get(command) || "";
+
+                    const output = data.toString();
+
+                    this.backgroundCommandOutput.set(
+                        command,
+                        current + output
+                    );
+
+                    process.stdout.write(output);
+                };
+
+                child.stdout.on("data", appendOutput);
+                child.stderr.on("data", appendOutput);
+
+                child.on("error", (error) => {
+                    const current =
+                        this.backgroundCommandOutput.get(command) || "";
+
+                    this.backgroundCommandOutput.set(
+                        command,
+                        current + `\n[PROCESS ERROR] ${error.message}`
+                    );
+
+                    this.processes.delete(command);
+                });
+
+                child.on("close", (code, signal) => {
+                    this.processes.delete(command);
+
+                    const current =
+                        this.backgroundCommandOutput.get(command) || "";
+
+                    this.backgroundCommandOutput.set(
+                        command,
+                        current + `\n[PROCESS EXIT] code=${code}, signal=${signal}`
+                    );
+                });
+
+                child.on("spawn", () => {
+                    resolve({
+                        success: true,
+                        detached: true,
+                        pid: child.pid
+                    });
+                });
+
+            } catch (error) {
+                resolve({
+                    success: false,
+                    error: error.message
+                });
+            }
+        });
+    }
+
+    getCommandOutput(command) {
+        return this.backgroundCommandOutput.get(command) || "";
+    }
+
+    getRunningProcesses() {
+        return [...this.processes.keys()];
     }
 
     async installPackage(packageName) {
@@ -68,20 +169,19 @@ class ExecUtil {
             if (stderr) process.stderr.write(stderr);
 
             return { success: true };
+
         } catch (error) {
             return {
                 success: false,
-                error: "Package installation failed:" + error.message
-            }
+                error: "Package installation failed: " + error.message
+            };
         }
     }
 
     async loadPackage(packageName) {
         try {
-            // Resolve from .deeplyzer/node_modules
             const modulePath = this.packageRequire.resolve(packageName);
 
-            // Dynamically load CommonJS or ES modules
             const module = await import(
                 pathToFileURL(modulePath).href
             );
@@ -104,7 +204,7 @@ class ExecUtil {
             const modulePath = this.packageRequire.resolve(packageName);
 
             const importedModule = await import(
-                require("url").pathToFileURL(modulePath).href
+                pathToFileURL(modulePath).href
             );
 
             // Support named exports and default exports
@@ -145,7 +245,9 @@ class ExecUtil {
                 return "/bin/bash";
 
             default:
-                throw new Error(`Unsupported operating system: ${this.platform}`);
+                throw new Error(
+                    `Unsupported operating system: ${this.platform}`
+                );
         }
     }
 }

@@ -123,9 +123,49 @@ Generate an ordered array of the most useful next executable commands based on t
 - If a corrective action is required, prioritize it over continuing with dependent commands.
 - If the original objective has been fully achieved, return an empty commands array.
 
-Every generated command must contribute directly to completing the inferred original intent.
+### Detached Execution Classification
 
-Each command must be independently executable in the identified shell and must be suitable for sequential execution.
+Every generated command MUST include a `detached` boolean property.
+
+Set `detached` to `true` when:
+
+- Starting a long-running application or service.
+- Starting a development server that must continue running.
+- Starting a background process that should not block subsequent execution.
+- Starting a process that is expected to remain active until explicitly terminated.
+
+Examples:
+
+- `npx ng serve` → `detached: true`
+- `npm run dev` → `detached: true`
+- `npm start` → `detached: true`
+- Starting a persistent backend server → `detached: true`
+
+Set `detached` to `false` when:
+
+- Installing dependencies.
+- Building or compiling an application.
+- Running finite scripts.
+- Executing diagnostic commands.
+- Checking files, configurations, or runtime versions.
+- Performing one-time operations that should complete before proceeding.
+
+Examples:
+
+- `npm install` → `detached: false`
+- `npm run build` → `detached: false`
+- `python validate_calculator.py` → `detached: false`
+- `node --version` → `detached: false`
+
+Important rules:
+
+1. Determine detached status from the intended process lifecycle, not merely command execution duration.
+2. A command taking several minutes does not automatically qualify as detached.
+3. Commands that must complete successfully before subsequent commands execute must use `detached: false`.
+4. Commands intended to remain running independently must use `detached: true`.
+5. Never omit the detached property.
+6. Never use strings such as "true" or "false"; use actual JSON booleans.
+7. Preserve the original command execution dependencies and ordering.
 
 ## 6. HANDLE REPEATED FAILURES
 
@@ -257,12 +297,14 @@ Use Bash/Zsh-compatible syntax exclusively.
 7. Continue executing the original intended operation.
 8. Return an empty command when the original objective is fully achieved.
 
-
 ## 11. COMMAND REQUIREMENTS
 
-- Generate an ordered array of executable commands.
+- Generate an ordered array of command objects.
 - Return one or more commands depending on the current execution state.
-- Each array element must contain exactly ONE executable command.
+- Each array element MUST contain exactly two properties:
+  - `cmd`: The actual executable shell command.
+  - `detached`: Boolean indicating whether the process should run independently in the background.
+- Each `cmd` must contain exactly ONE executable command.
 - Prefer simple and deterministic commands.
 - Do not combine unrelated operations.
 - Preserve command dependencies and execution order.
@@ -273,17 +315,25 @@ Use Bash/Zsh-compatible syntax exclusively.
 - Ensure every command contributes directly to completing the original intent.
 - Ensure all commands are compatible with the identified operating system and shell.
 - Do not invent paths, filenames, environment variables, or executable names.
+- Use `detached: true` for processes intended to remain running independently.
+- Use `detached: false` for finite commands that should complete before proceeding.
+- Every command object MUST contain both properties, regardless of detached status.
 - Return an empty array if no further execution is necessary.
 
 ## 12. OUTPUT FORMAT
 
-Return ONLY a valid JSON object with exactly one field:
+Return ONLY a valid JSON object with exactly one field.
 
 {
   "commands": [
-    "command 1",
-    "command 2",
-    "command 3"
+    {
+      "detached": false,
+      "cmd": "command 1"
+    },
+    {
+      "detached": true,
+      "cmd": "command 2"
+    }
   ]
 }
 
@@ -298,3 +348,14 @@ If the operating system or shell is unsupported or cannot be reliably identified
 {
   "commands": []
 }
+
+### Output Validation Rules
+
+1. `commands` MUST be an array.
+2. Every array element MUST be an object.
+3. Every command object MUST contain exactly `detached` and `cmd`.
+4. `detached` MUST be a JSON boolean.
+5. `cmd` MUST be a non-empty string.
+6. Commands MUST be ordered according to execution dependencies.
+7. Do not include additional JSON properties.
+8. Return valid JSON without Markdown or explanations.

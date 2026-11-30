@@ -66,7 +66,8 @@ class RunnerAgent {
 
     async execCommand(command, id, allCommands) {
         let result = null, results = [], complete = false;
-        let cmds = [command];
+        let cmd = typeof command === "string" ? { detached: false, cmd: command } : command;
+        let cmds = [cmd];
 
         Logger.detailed("Initiating command execution: " + command);
 
@@ -75,12 +76,13 @@ class RunnerAgent {
                 let prompt = PromptsUtil.read("deep.runner.command");
 
                 let executionHistory = results.map((item, index) => {
-                    return `COMMAND ${index + 1}: ${item.command}
-                            RESULT ${index + 1}:
-                            ${JSON.stringify(item.result)}`;
-                            }).join("\n\n");
+                                return `COMMAND ${index + 1}: ${
+                                    typeof item.command === "object" && item.command !== null
+                                    ? JSON.stringify(item.command) : item.command ?? "NOT_AVAILABLE"
+                                }
+                                RESULT ${index + 1}: ${JSON.stringify(item.result)}`;}).join("\n\n");
 
-                prompt = prompt.replaceAll("***INITIAL_COMMANDS***", JSON.stringify(allCommands));
+                prompt = prompt.replaceAll("***INITIAL_COMMANDS***", allCommands == null ? "NOT_AVAILABLE" : JSON.stringify(allCommands));
                 prompt = prompt.replaceAll("***COMMAND***", JSON.stringify(cmds));
                 prompt = prompt.replaceAll("***OS***", process.platform);
                 prompt = prompt.replaceAll("***SHELL***", this._detectShell());
@@ -94,7 +96,7 @@ class RunnerAgent {
             }
 
             for(const cmd of cmds) {
-                result = await execUtil.exec(cmd, id);
+                result = await execUtil.exec(cmd.cmd, id, cmd.detached);
                 results.push({ command: cmd, result: result });
             }
 
