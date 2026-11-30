@@ -6,6 +6,7 @@ const PromptsUtil = require('../utils/promptsUtil');
 const Logger = require('../utils/logger');
 const globals = require("../globals");
 const path = require("path");
+const cliProgress = require("cli-progress");
 
 class GraphService {
     constructor() {
@@ -83,42 +84,91 @@ class GraphService {
 
     async _buildNodes() {
         const sourceFiles = globals.config.sources;
+
         const exclusions = [...new Set([
-                            "**/*.png", "**/*.jpg", "**/*.jpeg", "**/*.gif", "**/*.bmp",
-                            "**/*.webp", "**/*.svg", "**/*.ico", "**/*.tif", "**/*.tiff",
-                            ...(globals.config.source_exclusions || []),
-                            ...(this.additionalExclusions || [])
-                            ])]; // merge exclusions, duplicates removed
+            "**/*.png", "**/*.jpg", "**/*.jpeg", "**/*.gif", "**/*.bmp",
+            "**/*.webp", "**/*.svg", "**/*.ico", "**/*.tif", "**/*.tiff",
+            ...(globals.config.source_exclusions || []),
+            ...(this.additionalExclusions || [])
+        ])];
 
         this.sources = this.fileUtil.readPaths(sourceFiles, exclusions);
 
-        for (let i = 0; i < this.sources.length; i += this.batchSize) {
-            const batch = this.sources.slice(i, i + this.batchSize);
+        const total = this.sources.length;
+        let completed = 0;
 
-            const results = await Promise.all(
-                batch.map(async (source) => {
-                    console.log("Build nodes for: " + source.path)
+        const progressBar = new cliProgress.SingleBar({
+            format: 'Building Nodes |{bar}| {percentage}% | {value}/{total}',
+            barCompleteChar: '\u2588',
+            barIncompleteChar: '\u2591',
+            barsize: 25,
+            hideCursor: true
+        }, cliProgress.Presets.shades_classic);
 
-                    let prompt = PromptsUtil.read("graph.build_nodes");
+        progressBar.start(total, 0);
 
-                    prompt = prompt.replaceAll("***CONTENT***", JSON.stringify(source.content));
-                    prompt = prompt.replaceAll("ID-PREFIX", IdUtil.generate());
-                    Logger.detailed(prompt);
+        try {
+            for (let i = 0; i < total; i += this.batchSize) {
+                const batch = this.sources.slice(i, i + this.batchSize);
 
-                    const graph = await this.llm.generate({ prompt: prompt, json: true });
-                    Logger.detailed(JSON.stringify(graph));
+                const results = await Promise.all(
+                    batch.map(async (source) => {
+                        try {
+                            let prompt = PromptsUtil.read("graph.build_nodes");
 
-                    const graphPath = `./graph/${IdUtil.generate()}.json`;
+                            prompt = prompt.replaceAll(
+                                "***CONTENT***",
+                                JSON.stringify(source.content)
+                            );
 
-                    source.purpose = graph.purpose;
-                    const sourceJson = { file: path.basename(source.path), path: source.path,  purpose: graph.purpose };
-                    this.fileUtil.saveJSON(graphPath, { file: sourceJson, graph: { nodes: graph.nodes, edges: graph.edges } });
+                            prompt = prompt.replaceAll("ID-PREFIX", IdUtil.generate());
 
-                    return { graphPath, file: source, graph: { nodes: graph.nodes, edges: graph.edges } };
-                })
-            );
+                            Logger.detailed(prompt);
 
-            this.graphs.push(...results);
+                            const graph = await this.llm.generate({
+                                prompt,
+                                json: true
+                            });
+
+                            Logger.detailed(JSON.stringify(graph));
+
+                            const graphPath = `./graph/${IdUtil.generate()}.json`;
+
+                            source.purpose = graph.purpose;
+
+                            const sourceJson = {
+                                file: path.basename(source.path),
+                                path: source.path,
+                                purpose: graph.purpose
+                            };
+
+                            this.fileUtil.saveJSON(graphPath, {
+                                file: sourceJson,
+                                graph: {
+                                    nodes: graph.nodes,
+                                    edges: graph.edges
+                                }
+                            });
+
+                            return {
+                                graphPath,
+                                file: source,
+                                graph: {
+                                    nodes: graph.nodes,
+                                    edges: graph.edges
+                                }
+                            };
+                        } finally {
+                            completed++;
+                            progressBar.update(completed);
+                        }
+                    })
+                );
+
+                this.graphs.push(...results);
+            }
+        } finally {
+            progressBar.stop();
         }
     }
 
