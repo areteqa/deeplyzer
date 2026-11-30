@@ -161,17 +161,15 @@ class FileUtil {
     }
 
     _matchesExclusion(relativePath, isDirectory, exclusions = []) {
-        const normalizedPath = relativePath
-            .split(path.sep)
-            .join("/");
-
+        const normalizedPath = relativePath.replace(/\\/g, "/");
         const segments = normalizedPath.split("/");
+
         let excluded = false;
 
         for (let pattern of exclusions) {
             if (!pattern || pattern.startsWith("#")) continue;
 
-            let negate = pattern.startsWith("!");
+            const negate = pattern.startsWith("!");
 
             if (negate) {
                 pattern = pattern.substring(1);
@@ -186,29 +184,28 @@ class FileUtil {
 
             if (!pattern) continue;
 
-            const hasSlash = pattern.includes("/");
             const regex = this._globToRegex(pattern);
-
             let matched = false;
 
             for (let i = 0; i < segments.length; i++) {
                 const candidate = segments.slice(0, i + 1).join("/");
-                const isLast = i === segments.length - 1;
-                const candidateIsDirectory = !isLast || isDirectory;
+                const candidateIsDirectory = i < segments.length - 1 || isDirectory;
 
                 if (directoryOnly && !candidateIsDirectory) continue;
 
-                if (hasSlash) {
-                    if (regex.test(candidate)) {
-                        matched = true;
-                        break;
-                    }
-                } else {
-                    if (regex.test(segments[i])) {
+                // Match from any directory boundary.
+                const candidates = candidate.split("/");
+
+                for (let j = 0; j < candidates.length; j++) {
+                    const subPath = candidates.slice(j).join("/");
+
+                    if (regex.test(subPath)) {
                         matched = true;
                         break;
                     }
                 }
+
+                if (matched) break;
             }
 
             if (matched) {

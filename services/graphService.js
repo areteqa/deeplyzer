@@ -40,7 +40,7 @@ class GraphService {
 
     async _identifyExclusions() {
         const sources = this.fileUtil.readPaths(globals.config.sources, globals.config["source_exclusions"]);
-        const folders = [...new Set(sources.map(source => path.dirname(source.path)))];
+        const folders = [...new Set(sources.flatMap(source => [source.path, path.dirname(source.path)]))];
 
         let prompt = PromptsUtil.read("graph.source_exclusions");
         prompt = prompt.replaceAll("***PATHS***", JSON.stringify(folders));
@@ -84,9 +84,11 @@ class GraphService {
     async _buildNodes() {
         const sourceFiles = globals.config.sources;
         const exclusions = [...new Set([
-                                ...(globals.config["source_exclusions"] || []),
-                                ...(this.additionalExclusions)])
-                            ]; // merge exclusions, duplicates removed
+                            "**/*.png", "**/*.jpg", "**/*.jpeg", "**/*.gif", "**/*.bmp",
+                            "**/*.webp", "**/*.svg", "**/*.ico", "**/*.tif", "**/*.tiff",
+                            ...(globals.config.source_exclusions || []),
+                            ...(this.additionalExclusions || [])
+                            ])]; // merge exclusions, duplicates removed
 
         this.sources = this.fileUtil.readPaths(sourceFiles, exclusions);
 
@@ -95,6 +97,8 @@ class GraphService {
 
             const results = await Promise.all(
                 batch.map(async (source) => {
+                    console.log("Build nodes for: " + source.path)
+
                     let prompt = PromptsUtil.read("graph.build_nodes");
 
                     prompt = prompt.replaceAll("***CONTENT***", JSON.stringify(source.content));

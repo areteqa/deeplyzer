@@ -19,6 +19,8 @@ Your task is to analyze the repository structure and identify files and folders 
 - Avoid broad exclusions that could unintentionally remove meaningful source code.
 - Exclude only paths that can be confidently identified as unnecessary for subsequent deep source analysis.
 - Do not invent paths that are not present in the supplied file or folder list.
+- Exclude dependency lockfiles and package-manager generated metadata files (e.g., package-lock.json, yarn.lock, pnpm-lock.yaml, bun.lock, composer.lock, Cargo.lock, poetry.lock, and equivalent files).
+- Exclude dependency manifests only when they are clearly non-essential to architectural analysis? No. Preserve manifests such as package.json, requirements.txt, pyproject.toml, Cargo.toml, and pom.xml because they provide meaningful architectural and dependency context.
 
 ***PATHS***
 
