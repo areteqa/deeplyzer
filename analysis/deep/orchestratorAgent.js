@@ -25,7 +25,7 @@ class OrchestratorAgent {
             if(runner.workflowRunner == "dynamic") {
                 await this._runDynamicWorkflow(workflow);
             } else {
-                await this._runOpenPackageWorkflow(workflow);
+                await this._runOpenPackageWorkflow(workflow, runner);
             }        
         }        
     }
@@ -38,7 +38,7 @@ class OrchestratorAgent {
         // GENERATE
         const generateResult = await this.generateAgent.generate(workflow.src, id);
 
-        const setup = await this.runnerAgent.setupRuntime(generateResult);
+        const setup = await this.runnerAgent.setupRuntime(generateResult.runtimeCommands);
         if (!setup.complete) {
             Logger.error(`Setup of runtime for workflow: ${workflow.id} failed.`);
             return;
@@ -58,15 +58,28 @@ class OrchestratorAgent {
         return assessments;
     }
 
-    async _runOpenPackageWorkflow(workflow, environment) {
-        // run commands
-        for(const command of environment.commands) {
-            await execUtil.exec(command);
+    async _runOpenPackageWorkflow(workflow, runner) {
+        const id = IdUtil.generate();
+
+        // Step 1: setup runtime, run servers
+        const commands = await this.runnerAgent.identifyRuntime(runner);
+        const setup = await this.runnerAgent.setupRuntime(commands.runtimeCommands);
+        if (!setup.complete) {
+            Logger.error(`Setup of runtime for workflow: ${workflow.id} failed.`);
+            return;
         }
 
-        // workflow runner
-        const workflowRunnerPackage = globals.openPackages.find(item => item.name === environment.workflowRunner); 
+        if (commands.execCommands.length > 0) {
+            for (const command of commands.execCommands) {
+                const result = await this.runnerAgent.execCommand(command, id);
+            }
+        }
+
+        // Step 2: open package installation, execution
+        const workflowRunnerPackage = globals.openPackages.find(item => item.name === runner.workflowRunner); 
         if (workflowRunnerPackage) {
+            await this.setupOpenPackage(workflowRunnerPackage.name, workflowRunnerPackage.installations);
+
             const result = await execUtil.createInstance(workflowRunnerPackage.name, workflowRunnerPackage.initClass);
             const instance = result.instance;
 

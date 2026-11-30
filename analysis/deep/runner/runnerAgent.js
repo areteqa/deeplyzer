@@ -35,22 +35,27 @@ class RunnerAgent {
         );
     }
 
-    async setupRuntime(generateResult) {
+    async identifyRuntime(runner) {
+        let prompt = PromptsUtil.read("deep.runner.identify.runtime");
+        prompt = prompt.replaceAll("***FILES***", JSON.stringify(runner.files));
+        Logger.detailed("Identify runtime details: " + prompt);
+
+        const response = await this.llm.generate({ prompt: prompt, json: true });
+        Logger.detailed("Commands Generated: " + JSON.stringify(response));
+
+        return response.commands;
+    }
+
+    async setupRuntime(runtimeCommands) {
         // install runtime
         let results = [], complete = false;
 
         for (let attempts = 0; attempts < 3; attempts++) {
-            results = await this._setupRuntime(generateResult.runtimeCommands, results);
-            const assessment = await this._assessSetupRuntimeResults(generateResult.runtimeCommands, results);
+            results = await this._setupRuntime(runtimeCommands, results);
+            const assessment = await this._assessSetupRuntimeResults(runtimeCommands, results);
 
             if (assessment) { complete = true; break; }
         }
-
-        /*// install open package if required for the runner
-        const workflowRunnerPackage = globals.openPackages.find(item => item.name === runner.workflowRunner);
-        if (workflowRunnerPackage) {
-            results = await this._setupOpenPackage(workflowRunnerPackage.name, workflowRunnerPackage.installations);
-        }*/
 
         return { complete: complete }
     }
@@ -96,7 +101,7 @@ class RunnerAgent {
         return { complete: complete }
     }
 
-    async _setupOpenPackage(packageName, installations) {
+    async setupOpenPackage(packageName, installations) {
         const results = [];
 
         const installResult = await execUtil.installPackage(packageName);
