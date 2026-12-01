@@ -1,32 +1,24 @@
 #!/usr/bin/env node
 
 const Engine = require("./engine");
-const SessionManager = require("./session/sessionManager");
 const Logger = require('./utils/logger');
+const FileUtil = require('./utils/fileUtil');
 const globals = require("./globals");
 const fs = require("fs");
 const path = require("path");
 
 (async () => {
-    try {    
+    try {
         const argument = process.argv[2];
 
         // Handle commands
-        if (argument === "clear-session") {
-            SessionManager.clearSession();
-            console.log("[INFO] Session cleared successfully.");
-            return;
-        }
-
-        if (argument === "reset-analysis-session") {
-            SessionManager.resetAnalysisSession();
-            console.log("[INFO] Session reset successfully.");
+        if (argument === "clear-graph") {
+            const fileUtil = new FileUtil();
+            fileUtil.removeFiles("graph");
             return;
         }
 
         // Normal execution
-        SessionManager.loadSession();
-
         globals.config = _loadConfig(argument);
 
         Logger.init();
@@ -48,7 +40,7 @@ function _loadConfig(configPath) {
             "Configuration file path or command is required.\n" +
             "Usage:\n" +
             "  node index.js <config.json>\n" +
-            "  node index.js clear-session"
+            "  node index.js clear-graph\n"
         );
     }
 

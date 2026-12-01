@@ -122,7 +122,7 @@ class FileUtil {
         return results;
     }
 
-    removeAllFiles(dir) {
+    removeFiles(dir) {
         const dirPath = path.join(this.baseDir, dir);
 
         if (!fs.existsSync(dirPath)) return;

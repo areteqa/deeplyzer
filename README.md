@@ -93,20 +93,6 @@ deeplyzer <configfile>
 
   This creates graphs and workflows, then runs static and deep analysis.
 
-- **Clear the session**
-
-  ```bash
-  deeplyzer clear-session
-  ```
-
-- **Reset the analysis session**
-
-  ```bash
-  deeplyzer reset-analysis-session
-  ```
-
-  This resets the session and performs only static and deep analysis.
-
 ## Configuration
 
 Create a configuration file (e.g. `deeplyzer.json`) in your project root.
@@ -121,9 +107,7 @@ Create a configuration file (e.g. `deeplyzer.json`) in your project root.
     "apiKey": "<API key goes here>"
   },
   "log_path": "C:\\<local path>\\.logs",  
-  "build_graph": false,
   "deep_analysis": true,
-  "static_analysis": false,
   "batch_size": 10
 }
 ```
@@ -150,13 +134,11 @@ Create a configuration file (e.g. `deeplyzer.json`) in your project root.
 | `llm.provider` | Yes | - | LLM provider (`openai`, `claude`, `gemini`). |
 | `llm.model` | Yes | - | Model to use for analysis. |
 | `llm.apiKey` | Yes | - | API key for the selected LLM provider. |
-| `build_graph` | No | `true` | Build semantic code graphs. |
 | `deep_analysis` | No | true | Enable deep LLM-based analysis. |
-| `static_analysis` | No | `true` | Enable static code analysis. |
 | `batch_size` | No | `10` | Number of sources processed in each batch. |
 | `log_path` | No | - | Windows or platform-specific directory where logs are written (example: `C:\\deeplyzer\\.logs`). |
 
-**Note:** `build_graph`, `static_analysis`, and `batch_size` are optional. If omitted, their default values are used.
+**Note:** `batch_size` is optional. If omitted, its default value is used.
 
 ## Links
 

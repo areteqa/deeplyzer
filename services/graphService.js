@@ -1,8 +1,8 @@
-const SessionManager = require('../session/sessionManager');
 const FileUtil = require('../utils/fileUtil');
 const IdUtil = require('../utils/idUtil');
 const LLM = require("../llm/llm");
 const PromptsUtil = require('../utils/promptsUtil');
+const HashUtil = require('../utils/hashUtil');
 const Logger = require('../utils/logger');
 const globals = require("../globals");
 const path = require("path");
@@ -13,30 +13,24 @@ class GraphService {
         this.fileUtil = new FileUtil();
         this.llm = new LLM(globals.config.llm);
         this.graphs = [];
+        this.updatedPaths = [];
 
         this.batchSize = globals.config.batch_size ?? 10;
     }
 
+    hasUpdates() {
+        return this.updatedPaths.length > 0;
+    }
+
     async buildGraphs() {
-        if(SessionManager.checkStage("build_nodes")) {
-            // clear all existing graph files
-            this.fileUtil.removeAllFiles("graph");
+        Logger.essential("Finding source exclusions");
+        await this._identifyExclusions();
 
-            Logger.essential("Finding source exclusions");
-            await this._identifyExclusions();
-        
-            Logger.essential("Building nodes is in-progress");
-            await this._buildNodes();
+        Logger.essential("Building nodes is in-progress");
+        await this._buildNodes();
 
-            SessionManager.updateStage("build_nodes");
-        }
-
-        if(SessionManager.checkStage("connect_edges")) {
-            Logger.essential("Connecting edges");
-            await this._buildExternalEdges();
-
-            SessionManager.updateStage("connect_edges");
-        }
+        Logger.essential("Connecting edges");
+        await this._buildExternalEdges();
     }
 
     async _identifyExclusions() {
@@ -53,35 +47,6 @@ class GraphService {
         this.additionalExclusions = response.exclusions;
     }
 
-    async loadGraphs() {
-        this.graphs = [];
-        this.sources = [];
-
-        const graphFiles = this.fileUtil.readPaths([
-            path.join(this.fileUtil.baseDir, "graph")
-        ]);
-
-        for (const file of graphFiles) {
-            if (!file.filename.endsWith(".json")) continue;
-
-            const data = this.fileUtil.loadJSON(
-                path.join("graph", file.filename)
-            );
-
-            if (!data?.file || !data?.graph) continue;
-
-            this.graphs.push({
-                graphPath: path.join("graph", file.filename),
-                file: data.file,
-                graph: data.graph
-            });
-
-            this.sources.push(data.file);
-        }
-
-        return this.graphs;
-    }
-
     async _buildNodes() {
         const sourceFiles = globals.config.sources;
 
@@ -93,6 +58,8 @@ class GraphService {
         ])];
 
         this.sources = this.fileUtil.readPaths(sourceFiles, exclusions);
+
+        this.updatedPaths = [];
 
         const total = this.sources.length;
         let completed = 0;
@@ -114,6 +81,20 @@ class GraphService {
                 const results = await Promise.all(
                     batch.map(async (source) => {
                         try {
+                            const hash = HashUtil.hashFile(source.path);
+
+                            const existingGraph = this.graphs.find(
+                                item => item.file.path === source.path
+                            );
+
+                            // Skip unchanged files
+                            if (existingGraph && existingGraph.file.hash === hash) {
+                                return null;
+                            }
+
+                            // Track new and modified files
+                            this.updatedPaths.push(source.path);
+
                             let prompt = PromptsUtil.read("graph.build_nodes");
 
                             prompt = prompt.replaceAll(
@@ -121,7 +102,10 @@ class GraphService {
                                 JSON.stringify(source.content)
                             );
 
-                            prompt = prompt.replaceAll("ID-PREFIX", IdUtil.generate());
+                            prompt = prompt.replaceAll(
+                                "ID-PREFIX",
+                                IdUtil.generate()
+                            );
 
                             Logger.detailed(prompt);
 
@@ -139,7 +123,8 @@ class GraphService {
                             const sourceJson = {
                                 file: path.basename(source.path),
                                 path: source.path,
-                                purpose: graph.purpose
+                                purpose: graph.purpose,
+                                hash
                             };
 
                             this.fileUtil.saveJSON(graphPath, {
@@ -152,7 +137,10 @@ class GraphService {
 
                             return {
                                 graphPath,
-                                file: source,
+                                file: {
+                                    ...source,
+                                    hash
+                                },
                                 graph: {
                                     nodes: graph.nodes,
                                     edges: graph.edges
@@ -165,7 +153,7 @@ class GraphService {
                     })
                 );
 
-                this.graphs.push(...results);
+                this.graphs.push(...results.filter(Boolean));
             }
         } finally {
             progressBar.stop();
@@ -247,7 +235,13 @@ class GraphService {
                         }
                     }
 
-                    const sourceJson = { file: path.basename(sourceGraph.file.path), path: sourceGraph.file.path,  purpose: sourceGraph.file.purpose };
+                    const sourceJson = { 
+                        file: path.basename(sourceGraph.file.path), 
+                        path: sourceGraph.file.path, 
+                        purpose: sourceGraph.file.purpose, 
+                        hash: sourceGraph.file.hash 
+                    };
+
                     this.fileUtil.saveJSON(sourceGraph.graphPath, {
                         file: sourceJson,
                         graph: sourceGraph.graph
