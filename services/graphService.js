@@ -27,6 +27,8 @@ class GraphService {
         await this._identifyExclusions();
 
         Logger.essential("Building nodes is in-progress");
+        await this._loadGraphs();
+
         await this._buildNodes();
 
         Logger.essential("Connecting edges");
@@ -97,22 +99,13 @@ class GraphService {
 
                             let prompt = PromptsUtil.read("graph.build_nodes");
 
-                            prompt = prompt.replaceAll(
-                                "***CONTENT***",
-                                JSON.stringify(source.content)
-                            );
+                            prompt = prompt.replaceAll("***CONTENT***", JSON.stringify(source.content));
 
-                            prompt = prompt.replaceAll(
-                                "ID-PREFIX",
-                                IdUtil.generate()
-                            );
+                            prompt = prompt.replaceAll("ID-PREFIX", IdUtil.generate());
 
                             Logger.detailed(prompt);
 
-                            const graph = await this.llm.generate({
-                                prompt,
-                                json: true
-                            });
+                            const graph = await this.llm.generate({ prompt, json: true });
 
                             Logger.detailed(JSON.stringify(graph));
 
@@ -129,22 +122,13 @@ class GraphService {
 
                             this.fileUtil.saveJSON(graphPath, {
                                 file: sourceJson,
-                                graph: {
-                                    nodes: graph.nodes,
-                                    edges: graph.edges
-                                }
+                                graph: { nodes: graph.nodes, edges: graph.edges }
                             });
 
                             return {
                                 graphPath,
-                                file: {
-                                    ...source,
-                                    hash
-                                },
-                                graph: {
-                                    nodes: graph.nodes,
-                                    edges: graph.edges
-                                }
+                                file: { ...source, hash },
+                                graph: { nodes: graph.nodes, edges: graph.edges }
                             };
                         } finally {
                             completed++;
@@ -334,6 +318,33 @@ class GraphService {
         }
 
         return candidates;
+    }
+
+    async _loadGraphs() {
+        this.graphs = [];
+        this.sources = [];
+
+        const graphFiles = this.fileUtil.readPaths([
+            path.join(this.fileUtil.baseDir, "graph")
+        ]);
+
+        for (const file of graphFiles) {
+            if (!file.filename.endsWith(".json")) continue;
+
+            const data = this.fileUtil.loadJSON(
+                path.join("graph", file.filename)
+            );
+
+            if (!data?.file || !data?.graph) continue;
+
+            this.graphs.push({
+                graphPath: path.join("graph", file.filename),
+                file: data.file,
+                graph: data.graph
+            });
+
+            this.sources.push(data.file);
+        }
     }
 }
 
