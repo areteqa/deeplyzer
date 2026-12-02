@@ -7,41 +7,40 @@ const globals = require("./globals");
 const fs = require("fs");
 const path = require("path");
 
-(async () => {
-    try {
-        const argument = process.argv[2];
-
-        // Handle commands
-        if (argument === "clear-graph") {
-            const fileUtil = new FileUtil();
-            fileUtil.removeFiles("graph");
-            return;
-        }
-
-        // Normal execution
-        globals.config = _loadConfig(argument);
-
-        Logger.init();
-
-        const engine = new Engine();
-
-        await engine.run();
-
-    } catch (error) {
-        console.error(`[ERROR] ${error.message}`);
-        process.exitCode = 1;
+async function run(configPath) {
+    // Handle commands
+    if (configPath === "clear-graphs") {
+        const fileUtil = new FileUtil();
+        fileUtil.removeFiles("graph");
+        return;
     }
-})();
+
+    globals.config = _loadConfig(configPath);
+
+    Logger.init();
+
+    const engine = new Engine();
+    await engine.run();
+}
+
+// Export for require()
+module.exports = run;
+
+// Console execution
+if (require.main === module) {
+    (async () => {
+        try {
+            await run(process.argv[2]);
+        } catch (error) {
+            console.error(`[ERROR] ${error.message}`);
+            process.exitCode = 1;
+        }
+    })();
+}
 
 function _loadConfig(configPath) {
-
     if (!configPath) {
-        throw new Error(
-            "Configuration file path or command is required.\n" +
-            "Usage:\n" +
-            "  node index.js <config.json>\n" +
-            "  node index.js clear-graph\n"
-        );
+        throw new Error("Configuration file path or command is required.");
     }
 
     const resolvedPath = path.resolve(configPath);

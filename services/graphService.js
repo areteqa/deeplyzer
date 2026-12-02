@@ -12,7 +12,7 @@ class GraphService {
     constructor() {
         this.fileUtil = new FileUtil();
         this.llm = new LLM(globals.config.llm);
-        this.graphs = [];
+        globals.graphs = [];
         this.updatedPaths = [];
 
         this.batchSize = globals.config.batch_size ?? 10;
@@ -85,7 +85,7 @@ class GraphService {
                         try {
                             const hash = HashUtil.hashFile(source.path);
 
-                            const existingGraph = this.graphs.find(
+                            const existingGraph = globals.graphs.find(
                                 item => item.file.path === source.path
                             );
 
@@ -137,7 +137,7 @@ class GraphService {
                     })
                 );
 
-                this.graphs.push(...results.filter(Boolean));
+                globals.graphs.push(...results.filter(Boolean));
             }
         } finally {
             progressBar.stop();
@@ -145,8 +145,8 @@ class GraphService {
     }
 
     async _buildExternalEdges() {
-        for (let i = 0; i < this.graphs.length; i += this.batchSize) {
-            const batch = this.graphs.slice(i, i + this.batchSize);
+        for (let i = 0; i < globals.graphs.length; i += this.batchSize) {
+            const batch = globals.graphs.slice(i, i + this.batchSize);
 
             await Promise.all(
                 batch.map(async (sourceGraph) => {
@@ -298,7 +298,7 @@ class GraphService {
 
         const lines = source.content.split(/\r?\n/);
 
-        for (const sourceGraph of this.graphs) {
+        for (const sourceGraph of globals.graphs) {
             if (sourceGraph.file.path !== match.file) continue;
             for (const node of sourceGraph.graph.nodes) {
                 if (
@@ -321,7 +321,7 @@ class GraphService {
     }
 
     async _loadGraphs() {
-        this.graphs = [];
+        globals.graphs = [];
         this.sources = [];
 
         const graphFiles = this.fileUtil.readPaths([
@@ -337,7 +337,7 @@ class GraphService {
 
             if (!data?.file || !data?.graph) continue;
 
-            this.graphs.push({
+            globals.graphs.push({
                 graphPath: path.join("graph", file.filename),
                 file: data.file,
                 graph: data.graph

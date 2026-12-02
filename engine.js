@@ -22,7 +22,7 @@ class Engine {
             Logger.essential("[ENGINE] Starting Deeplyzer...");
 
             // step 1: build graph
-            globals.graphs = await this.graphService.buildGraphs();
+            await this.graphService.buildGraphs();
 
             // step 2: build / load workflows
             if(this.graphService.hasUpdates()) {
@@ -39,11 +39,17 @@ class Engine {
             } else {
                 globals.runners = this.runnerIdentificationService.loadRunners();
             }
+
+            const staticAnalysisEnabled = globals.config.static_analysis ?? true;
+            const deepAnalysisEnabled = globals.config.deep_analysis ?? true;
+            
             // step 4: perform static code analysis
-            // await this.staticAnalyzer.analyze(graphs, workflows);
+            if (staticAnalysisEnabled || deepAnalysisEnabled) {
+                // await this.staticAnalyzer.analyze(graphs, workflows);
+            }
 
             // step 4: perform deep code analysis
-            if (globals.config.deep_analysis ?? true) {
+            if (deepAnalysisEnabled) {
                 Logger.essential("[ENGINE] Starting deep analysis...");
                 await this.orchestratorAgent.start(globals.workflows);
             }
