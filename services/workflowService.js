@@ -49,7 +49,7 @@ class WorkflowService {
                 });
             }
 
-            for (const graph of graphs) {
+            for (const graph of globals.graphs) {
                 const edges = graph.graph?.edges || [];
 
                 for (const edge of edges) {
