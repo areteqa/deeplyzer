@@ -55,7 +55,7 @@ class WorkflowService {
                 for (const edge of edges) {
                     const { node1, node2 } = edge;
 
-                    if (!workflowMap.has(node1) || !workflowMap.has(node2)) {
+                    if (!workflowMap.has(node1) && !workflowMap.has(node2)) {
                         continue;
                     }
 
@@ -97,6 +97,8 @@ class WorkflowService {
     }
 
     _addConnection(workflowMap, source, target) {
+        if(!workflowMap.has(source)) return;
+        
         const childNodes = workflowMap.get(source).childNodes;
 
         if (!childNodes.includes(target)) {

@@ -31,8 +31,10 @@ class GraphService {
 
         await this._buildNodes();
 
-        Logger.essential("Connecting edges");
-        await this._buildExternalEdges();
+        if(this.hasUpdates()) {
+            Logger.essential("Connecting edges");
+            await this._buildExternalEdges();
+        }
     }
 
     async _identifyExclusions() {
