@@ -9,6 +9,27 @@ class WorkflowService {
     static workflowFile = path.join(WorkflowService.baseDir, "workflows.json");
 
     build() {
+        const functionNodeIds = this._getFunctionNodeIds();
+        const workflowMap = new Map();
+
+        if (functionNodeIds.size === 0) {
+            this._buildFallbackWorkflow(workflowMap);
+        } else {
+            this._initializeWorkflows(workflowMap, functionNodeIds);
+
+            const adjacencyMap = this._buildAdjacencyMap();
+
+            this._traverseWorkflows(workflowMap, functionNodeIds, adjacencyMap);
+        }
+
+        const workflows = [...workflowMap.values()];
+
+        this._saveWorkflows(workflows);
+
+        return workflows;
+    }
+
+    _getFunctionNodeIds() {
         const functionNodeIds = new Set();
 
         for (const graph of globals.graphs) {
@@ -21,55 +42,99 @@ class WorkflowService {
             }
         }
 
-        const workflowMap = new Map();
+        return functionNodeIds;
+    }
 
-        // Fallback: entire graph becomes a single workflow
-        if (functionNodeIds.size === 0) {
-            const allNodes = globals.graphs.flatMap(
-                graph => graph.graph?.nodes || []
-            );
+    _buildFallbackWorkflow(workflowMap) {
+        const allNodes = globals.graphs.flatMap(
+            graph => graph.graph?.nodes || []
+        );
 
-            if (allNodes.length > 0) {
-                const rootNode = allNodes[0];
+        if (allNodes.length > 0) {
+            const rootNode = allNodes[0];
 
-                workflowMap.set(rootNode.id, {
-                    id: IdUtil.generate(),
-                    node: rootNode.id,
-                    childNodes: allNodes
-                        .slice(1)
-                        .map(node => node.id)
-                });
-            }
-        } else {
-            for (const nodeId of functionNodeIds) {
-                workflowMap.set(nodeId, {
-                    id: IdUtil.generate(),
-                    node: nodeId,
-                    childNodes: []
-                });
-            }
+            workflowMap.set(rootNode.id, {
+                id: IdUtil.generate(),
+                node: rootNode.id,
+                childNodes: allNodes.slice(1).map(node => node.id)
+            });
+        }
+    }
 
-            for (const graph of globals.graphs) {
-                const edges = graph.graph?.edges || [];
+    _initializeWorkflows(workflowMap, functionNodeIds) {
+        for (const nodeId of functionNodeIds) {
+            workflowMap.set(nodeId, {
+                id: IdUtil.generate(),
+                node: nodeId,
+                childNodes: []
+            });
+        }
+    }
 
-                for (const edge of edges) {
-                    const { node1, node2 } = edge;
+    _buildAdjacencyMap() {
+        const adjacencyMap = new Map();
 
-                    if (!workflowMap.has(node1) && !workflowMap.has(node2)) {
-                        continue;
-                    }
+        for (const graph of globals.graphs) {
+            const edges = graph.graph?.edges || [];
 
-                    this._addConnection(workflowMap, node1, node2);
-                    this._addConnection(workflowMap, node2, node1);
+            for (const edge of edges) {
+                const { node1, node2 } = edge;
+
+                if (!adjacencyMap.has(node1)) {
+                    adjacencyMap.set(node1, new Set());
                 }
+
+                if (!adjacencyMap.has(node2)) {
+                    adjacencyMap.set(node2, new Set());
+                }
+
+                adjacencyMap.get(node1).add(node2);
+                adjacencyMap.get(node2).add(node1);
             }
         }
 
-        const workflows = [...workflowMap.values()];
+        return adjacencyMap;
+    }
 
-        this._saveWorkflows(workflows);
+    _traverseWorkflows(workflowMap, functionNodeIds, adjacencyMap) {
+        for (const [functionNodeId, workflow] of workflowMap) {
+            this._traverseFromFunction(
+                functionNodeId,
+                workflow,
+                functionNodeIds,
+                adjacencyMap
+            );
+        }
+    }
 
-        return workflows;
+    _traverseFromFunction(functionNodeId, workflow, functionNodeIds, adjacencyMap) {
+        const visited = new Set([functionNodeId]);
+        const queue = [functionNodeId];
+
+        while (queue.length > 0) {
+            const currentNodeId = queue.shift();
+
+            const connectedNodes = adjacencyMap.get(currentNodeId) || [];
+
+            for (const connectedNodeId of connectedNodes) {
+                if (visited.has(connectedNodeId)) {
+                    continue;
+                }
+
+                visited.add(connectedNodeId);
+
+                // Add connected node, including another function node
+                workflow.childNodes.push(connectedNodeId);
+
+                // Stop traversal when another function node is reached
+                if (functionNodeIds.has(connectedNodeId)) {
+                    continue;
+                }
+
+                // Continue traversal through non-function nodes
+                queue.push(connectedNodeId);
+            }
+        }
     }
 
     loadWorkflows() {
@@ -98,7 +163,7 @@ class WorkflowService {
 
     _addConnection(workflowMap, source, target) {
         if(!workflowMap.has(source)) return;
-        
+
         const childNodes = workflowMap.get(source).childNodes;
 
         if (!childNodes.includes(target)) {
