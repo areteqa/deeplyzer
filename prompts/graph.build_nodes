@@ -51,7 +51,7 @@ The purpose must be a string, not an object or array.
 
 Return valid JSON only.
 
-The output must have exactly two top-level properties:
+The output must have exactly three top-level properties:
 
 {
   "purpose": "A concise description of the primary purpose of the supplied input",
@@ -83,7 +83,7 @@ Rules:
 4. Ensure every node ID is unique across the complete input.
 5. Use the exact same prefixed IDs when referencing nodes in edges.
 6. Never generate an unprefixed node ID.
-7. Do not add the prefix to external_dependants regex patterns.
+7. Do not add the prefix to external_dependants search terms.
 8. Do not modify the prefix or generate a different prefix.
 
 Examples:
@@ -259,7 +259,7 @@ Code nodes must follow one of these two structures:
   "endLine": 47,
   "is_function": true,
   "external_dependants": [
-    "\\buseOrders\\s*\\("
+    "OrderRepository"
   ]
 }
 
@@ -270,52 +270,34 @@ Rules:
 - 'endLine': Last line of the code entity.
 - 'is_function': Include this property only on function nodes, with the boolean value true. Do not include it on non-function code nodes.
 - Treat function declarations, function expressions, arrow functions, methods, constructors, and hooks as function nodes.
-- 'external_dependants': Array of regex strings that can locate potential references to the code entity elsewhere in the source code.
-- Use an empty array when no useful search pattern exists.
+- 'external_dependants': Array of strings representing dependencies that are unresolved in the complete source code supplied for analysis.
+- Use an empty array when the current entity has no unresolved dependencies.
 - Do not include 'type', 'name', 'parameters', 'returnType', 'description', source snippets, or any other properties.
 - Do not invent line numbers. Use null when source positions are unavailable.
 - Every function node must include all five properties, including 'is_function': true.
 - Non-function code nodes must not include 'is_function' and must contain exactly the four properties: 'id', 'startLine', 'endLine', and 'external_dependants'.
 
-### External dependant patterns
+### External Dependants
 
-Generate simple, language-appropriate regex patterns to find potential references to the code entity.
-
-Examples:
-
-For a function:
-
-[
-  "\\bcalculateTotal\\s*\\("
-]
-
-For a method:
-
-[
-  "\\.calculateTotal\\s*\\(",
-  "\\bcalculateTotal\\s*\\("
-]
-
-For a custom hook:
-
-[
-  "\\buseOrders\\s*\\("
-]
-
-For a class:
-
-[
-  "\\bnew\\s+OrderService\\b",
-  "\\bOrderService\\b"
-]
+An external dependant is a dependency used by the current code entity whose definition or implementation cannot be found anywhere in the complete source code supplied for analysis.
 
 Rules:
 
-1. Patterns must be strings, not nested objects.
-2. Multiple patterns are allowed.
-3. Avoid matching the entity's own declaration wherever practical.
-4. Patterns represent potential references, not confirmed dependencies.
-5. Do not put graph node IDs in this array.
+1. Include only dependencies that the current code entity actually uses or references to perform its functionality.
+2. Determine whether each dependency is defined or implemented anywhere in the complete supplied source code, including other supplied files.
+3. If the dependency is defined or implemented anywhere in the supplied source code, it is resolved and must not be included.
+4. If the dependency is used by the current entity but its definition or implementation is not available anywhere in the supplied source code, include its name in 'external_dependants'.
+5. Never include the current entity itself.
+6. Never include entities that are locally declared or defined in the supplied source code.
+7. Do not include local variables, parameters, or properties merely because they are referenced.
+8. Do not include built-in language functionality, standard library functionality, or functionality provided by the framework or runtime.
+9. Do not infer dependencies from names alone. There must be evidence that the current entity actually uses or references the dependency.
+10. Do not include dependencies that are only hypothetical or might be needed in a different implementation.
+11. Use the dependency's plain identifier or name as the array string. Do not use regular expressions, search patterns, wildcards, escaping, or matching operators.
+12. Do not include the current entity's own name, declaration, or definition as an external dependency.
+13. If no unresolved dependencies exist, return an empty array.
+
+The purpose of 'external_dependants' is to identify dependencies whose source definitions may need to be found outside the currently supplied source code. It is not a list of identifiers to search for usages of the current entity.
 
 # 5. DATABASE SCHEMAS
 
@@ -372,7 +354,7 @@ UI code entities must follow the same code-node structures defined in Section 4:
   "endLine": 47,
   "is_function": true,
   "external_dependants": [
-    "\\buseOrders\\s*\\("
+    "OrderRepository"
   ]
 }
 
@@ -502,7 +484,7 @@ Follow these rules:
 9. Capture meaningful structural, semantic, and dependency relationships.
 10. Do not invent information.
 11. Ensure every edge references existing nodes.
-12. Generate useful external dependant regex patterns for relevant code entities.
+12. Include only genuine unresolved dependencies in 'external_dependants', according to Section 4.
 13. Do not add unnecessary properties to nodes.
 14. Follow the strict node structures defined in this prompt.
 
@@ -525,7 +507,7 @@ Before returning the output, verify:
 - Line numbers accurately identify the original input range represented by each node.
 - Text and configuration node line ranges correspond exactly to their preserved 'content'.
 - Unavailable line positions are represented as null, not omitted or fabricated.
-- External dependant patterns are valid and useful.
+- Every 'external_dependants' entry names a genuine dependency that is unresolved in the complete supplied source code.
 
 ### Edges
 
@@ -556,13 +538,15 @@ If a declaration or definition is present in the input, create its node and use 
 If an entity is declared in another supplied source file, it may be represented as a node using that declaration's source location.
 
 External Dependants:
-Generate regex patterns only for actual declared or defined code entities.
-Patterns must identify potential usages of the declared entity elsewhere.
-Do not generate external_dependants for imported-only symbols.
-Do not use a pattern that simply matches every occurrence of an external identifier when no corresponding local declaration exists.
+1. Populate 'external_dependants' only on code nodes that are declared or defined in the supplied source code.
+2. Each entry must identify another code entity that the current node actually depends on and whose definition or implementation is absent from the complete supplied source code.
+3. Do not include imported-only symbols as standalone code nodes. However, an imported symbol may appear in the 'external_dependants' array of a code node when that node actually uses it and its definition is not present in the supplied source.
+4. Do not include dependencies that are defined in another supplied source file.
+5. Do not include the current node's own name, locally defined entities, local variables, parameters, properties, built-in functionality, standard library functionality, or framework/runtime functionality.
+6. If there are no such unresolved dependencies, use an empty array.
 
 Validation:
-Before creating a code node, verify that its declaration or definition exists in the supplied input. If it is only an external reference, do not create a node.
+Before returning the graph, verify each 'external_dependants' entry against the complete supplied source code. Remove the entry if its definition or implementation is present in any supplied source file, if the current entity does not actually use it, or if it is the current entity itself.
 
 # 12. FINAL OUTPUT
 

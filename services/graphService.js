@@ -32,7 +32,7 @@ class GraphService {
         await this._buildNodes();
 
         if(this.hasUpdates()) {
-            Logger.essential("Connecting edges");
+            Logger.essential("Connecting external edges");
             await this._buildExternalEdges();
         }
     }
@@ -188,35 +188,21 @@ class GraphService {
                                 JSON.stringify(candidateData, null, 2)
                             );
 
-                            const response = await this.llm.generate({ prompt: prompt });
-
-                            let result;
-
-                            try {
-                                result = JSON.parse(response.text);
-                            } catch {
-                                continue;
-                            }
+                            const result = await this.llm.generate({ prompt: prompt, json: true });
 
                             if (!result?.selectedNodeId) continue;
-
-                            const selected = candidates.find(
-                                candidate => candidate.id === result.selectedNodeId
-                            );
-
-                            if (!selected) continue;
 
                             const exists = sourceGraph.graph.edges.some(
                                 edge =>
                                     edge.node1 === node.id &&
-                                    edge.node2 === selected.id
+                                    edge.node2 === result.selectedNodeId
                             );
 
                             if (exists) continue;
 
                             sourceGraph.graph.edges.push({
                                 node1: node.id,
-                                node2: selected.id
+                                node2: result.selectedNodeId
                             });
                         }
                     }
@@ -250,7 +236,7 @@ class GraphService {
             .join("\n");
     }
 
-    _searchSources(patterns, sourceFile) {
+    _searchSources(searchTerms, sourceFile) {
         const matches = [];
 
         for (const source of this.sources) {
@@ -261,24 +247,22 @@ class GraphService {
             const lines = source.content.split(/\r?\n/);
 
             for (let i = 0; i < lines.length; i++) {
-                for (const pattern of patterns) {
-                    const regex = new RegExp(pattern, "g");
-                    let match;
+                for (const term of searchTerms) {
 
-                    while ((match = regex.exec(lines[i])) !== null) {
-                        matches.push({
-                            file: source.path,
-                            line: i + 1,
-                            matchedText: match[0],
-                            sourceLine: lines[i].trim()
-                        });
+                    // Search for literal text (case-sensitive)
+                    if (!term || !lines[i].includes(term)) continue;
 
-                        if (!match[0].length) regex.lastIndex++;
-                    }
+                    matches.push({
+                        file: source.path,
+                        line: i + 1,
+                        matchedText: term,
+                        sourceLine: lines[i].trim()
+                    });
                 }
             }
         }
 
+        // Remove duplicate matches
         return [
             ...new Map(
                 matches.map(match => [
