@@ -45,7 +45,7 @@ class Engine {
             
             // step 4: perform static code analysis
             if (staticAnalysisEnabled || deepAnalysisEnabled) {
-                // await this.staticAnalyzer.analyze(graphs, workflows);
+                this.staticAnalysisResults = await this.staticAnalyzer.analyze(globals.graphs, globals.workflows);
             }
 
             // step 4: perform deep code analysis

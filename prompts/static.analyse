@@ -41,18 +41,12 @@ Return a JSON array of findings.
 Each finding must have:
 
 {
-    "id": "unique identifier",
     "severity": "critical | high | medium | low",
-    "category": "security | quality | bug | performance",
-    "title": "Short issue title",
     "description": "Detailed explanation",
-    "file": "Source file path",
-    "startLine": 1,
-    "endLine": 10,
     "code": "Relevant source code",
     "recommendation": "Suggested fix"
 }
 
-If no issues are found, return an empty array.
+If no issues are found, return an empty object.
 
 Return only valid JSON. Do not include markdown code fences.

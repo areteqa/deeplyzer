@@ -1,12 +1,11 @@
-const FileUtil = require('../../utils/fileUtil');
 const LLM = require("../../llm/llm");
 const PromptsUtil = require('../../utils/promptsUtil');
 const globals = require("../../globals");
 const Logger = require('../../utils/logger');
+const fs = require("fs");
 
 class StaticAnalyzer {
     constructor() {
-        this.fileUtil = new FileUtil();
         this.llm = new LLM(globals.config.llm);
     }
 
@@ -21,11 +20,11 @@ class StaticAnalyzer {
             let prompt = PromptsUtil.read("static.analyse");
             prompt = prompt.replaceAll("***SOURCE_CODE***", source);
             Logger.detailed(prompt);
-
-            const response = await this.llm.generate({ prompt: prompt });
+ 
+            const response = await this.llm.generate({ prompt: prompt, json: true });
 
             results.push({
-                workflow: workflow.node,
+                workflow: workflow.id,
                 analysis: response
             });
         }
@@ -73,11 +72,8 @@ ${item.source}
     }
 
     _extractSource(graph, node) {
-        if (!node.startLine || !node.endLine || !graph.file?.content) {
-            return "";
-        }
-
-        const lines = graph.file.content.split(/\r?\n/);
+        const content = fs.readFileSync(graph.file.path, "utf8");
+        const lines = content.split(/\r?\n/);
 
         return lines.slice(node.startLine - 1, node.endLine).join("\n");
     }
