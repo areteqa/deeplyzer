@@ -4,11 +4,15 @@ const RunnerIdentificationService = require('./services/runnerIdentificationServ
 const StaticAnalyzer = require('./analysis/static/staticAnalyzer');
 const OrchestratorAgent = require('./analysis/deep/orchestratorAgent');
 
+const FileUtil = require('./utils/fileUtil');
 const Logger = require('./utils/logger');
 const globals = require("./globals");
 
 class Engine {
     constructor() {
+        this.results = [];
+        this.fileUtil = new FileUtil();
+
         this.graphService = new GraphService();
         this.workflowService = new WorkflowService(); 
         this.runnerIdentificationService = new RunnerIdentificationService();
@@ -20,6 +24,8 @@ class Engine {
     async run() {        
         try {
             Logger.essential("[ENGINE] Starting Deeplyzer...");
+
+            this.results = [];
 
             // step 1: build graph
             await this.graphService.buildGraphs();
@@ -46,13 +52,23 @@ class Engine {
             // step 4: perform static code analysis
             if (staticAnalysisEnabled || deepAnalysisEnabled) {
                 this.staticAnalysisResults = await this.staticAnalyzer.analyze(globals.graphs, globals.workflows);
+
+                if(this.staticAnalysisResults) {
+                    this.results.push(...this.staticAnalysisResults);
+                }
             }
 
             // step 4: perform deep code analysis
-            if (deepAnalysisEnabled) {
+            if (deepAnalysisEnabled && this.staticResults.length > 0) {
                 Logger.essential("[ENGINE] Starting deep analysis...");
-                await this.orchestratorAgent.start(globals.workflows);
+                this.deepAnalysisResults = await this.orchestratorAgent.start(globals.workflows, this.staticAnalysisResults);
+
+                if(this.deepAnalysisResults) {
+                    this.results.push(...this.deepAnalysisResults);
+                }
             }
+
+            this.fileUtil.saveResults(this.results);
 
             Logger.essential("[ENGINE] Execution completed.");
         } catch (error) {

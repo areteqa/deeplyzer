@@ -8,6 +8,13 @@ class FileUtil {
         this._ensureDirectory();
     }
 
+    saveResults(results) {
+        const baseDir = path.join(process.cwd(), ".deeplyzer");
+        const resultsFile = path.join(baseDir, "results.json");
+
+        fs.writeFileSync(resultsFile,JSON.stringify(results, null, 4), "utf8");
+    }
+
     saveCodeFiles(files, outputDir) {
         const root = path.resolve(this.baseDir, "src", outputDir);
         const srcDir = path.resolve(this.baseDir, "src");

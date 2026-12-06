@@ -41,12 +41,16 @@ Return a JSON array of findings.
 Each finding must have:
 
 {
-    "severity": "critical | high | medium | low",
-    "description": "Detailed explanation",
-    "code": "Relevant source code",
-    "recommendation": "Suggested fix"
+   "issues": [
+      {
+         "severity": "critical | high | medium | low",
+         "description": "Detailed explanation",
+         "code": "Relevant source code",
+         "recommendation": "Suggested fix"
+      }
+   ]
 }
 
-If no issues are found, return an empty object.
+If no issues are found, assign empty array to issues.
 
 Return only valid JSON. Do not include markdown code fences.

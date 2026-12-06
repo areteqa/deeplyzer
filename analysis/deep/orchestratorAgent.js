@@ -16,7 +16,7 @@ class OrchestratorAgent {
         this.assessAgent = new AssessAgent();
     }
 
-    async start(workflows) {
+    async start(workflows, staticAnalysisResults) {
         Logger.essential("Starting deep analysis orchestrator agent");
 
         for(const workflow of workflows) {

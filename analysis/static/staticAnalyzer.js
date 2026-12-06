@@ -25,7 +25,8 @@ class StaticAnalyzer {
 
             results.push({
                 workflow: workflow.id,
-                analysis: response
+                type: "static",
+                issues: response.issues
             });
         }
 
