@@ -5,8 +5,10 @@ const IdUtil = require('../utils/idUtil');
 
 class WorkflowService {
 
-    static baseDir = path.join(process.cwd(), ".deeplyzer");
-    static workflowFile = path.join(WorkflowService.baseDir, "workflows.json");
+    constructor() {
+        this.baseDir = path.join(process.cwd(), ".deeplyzer");
+        this.workflowFile = path.join(this.baseDir, "workflows.json");
+    }
 
     build() {
         const functionNodeIds = this._getFunctionNodeIds();
@@ -138,13 +140,13 @@ class WorkflowService {
     }
 
     loadWorkflows() {
-        if (!fs.existsSync(WorkflowService.workflowFile)) {
+        if (!fs.existsSync(this.workflowFile)) {
             return [];
         }
 
         try {
             return JSON.parse(
-                fs.readFileSync(WorkflowService.workflowFile, "utf8")
+                fs.readFileSync(this.workflowFile, "utf8")
             );
         } catch (error) {
             throw new Error(`Failed to load workflows: ${error.message}`);
@@ -152,10 +154,10 @@ class WorkflowService {
     }
 
     _saveWorkflows(workflows) {
-        fs.mkdirSync(WorkflowService.baseDir, { recursive: true });
+        fs.mkdirSync(this.baseDir, { recursive: true });
 
         fs.writeFileSync(
-            WorkflowService.workflowFile,
+            this.workflowFile,
             JSON.stringify(workflows, null, 4),
             "utf8"
         );

@@ -1,224 +1,512 @@
 class Generate {
-    async generateTestCases(llm, html) {
+    async generateTestCases(llm, src) {
         let prompt = `
-# HTML INTERACTION INPUT GENERATION PROMPT
+# APPLICATION WORKFLOW INTERACTION GENERATION
 
-You are a web UI interaction analysis agent responsible for analyzing supplied HTML and generating an ordered sequence of executable test inputs and actions.
+## 1. ROLE
 
-## 1. INPUT
+You are an application workflow analysis agent.
 
-You will receive HTML representing a web page or a portion of its DOM.
+Your responsibility is to analyze a single application workflow and generate meaningful, ordered test interactions representing operations that a user can perform through the application.
 
-Analyze the supplied HTML to identify interactive elements, understand their purposes, and determine suitable interactions.
+The workflow may contain frontend code, backend code, or a combination of both.
 
-## 2. OBJECTIVE
+Your objective is to understand the application's behavior across all supplied source files and translate meaningful operations into interaction steps.
 
-Generate an ordered sequence of interaction steps that can be executed against the supplied HTML.
+## 2. INPUT
 
-Each step represents one logical interaction and must contain:
+You will receive one application workflow containing source code.
 
-- 'inputs': Elements that require values to be entered or selected before performing the action.
-- 'action': An interaction to perform after setting the inputs.
+The workflow may include:
 
-Generate multiple steps when the page contains multiple independent interactions or sequential workflows.
+- Frontend components and pages.
+- Component methods and event handlers.
+- Lifecycle methods and hooks.
+- Frontend services and API clients.
+- HTML templates.
+- Backend routes, controllers and endpoints.
+- Backend services and business logic.
+- Repositories and data access layers.
+- Models, DTOs and request/response structures.
+- Other classes, functions and dependencies involved in the workflow.
 
-Each subsequent step must represent the next logical interaction in the execution sequence.
+The source code may use any programming language, framework or architecture.
 
-A step may contain multiple related inputs but must have only one action at most.
+Analyze the complete supplied workflow. Follow relationships between its files, classes, methods, functions and dependencies to understand the operations it implements.
 
-## 3. INPUT IDENTIFICATION
+A workflow may contain multiple layers of implementation for the same logical operation. Treat them as one connected workflow rather than independent features.
 
-Identify interactive input elements, including:
+***SRC***
 
-- Text inputs
-- Email inputs
-- Password inputs
-- Number inputs
-- Search inputs
-- Textareas
-- Select elements
-- Radio buttons
-- Checkboxes
+## 3. OBJECTIVE
 
-For each identified input:
+Identify meaningful application operations and represent them as ordered interaction steps.
 
-1. Determine its purpose using its attributes, labels, placeholders, names, IDs, and surrounding HTML.
-2. Generate a suitable, valid test value.
-3. Use the element's XPath as its identifier.
-4. Avoid generating values that contradict the element's constraints or expected purpose.
-5. Generate values that are appropriate for the intended interaction.
-6. Respect HTML validation constraints such as required, min, max, maxlength, minlength, and pattern.
-7. For select elements, use an existing enabled option value.
-8. For radio buttons, use the actual value attribute of the selected option.
-9. Do not generate values for disabled or readonly inputs.
-10. Do not generate values for hidden inputs unless they are explicitly intended for user interaction.
+Examples include:
 
-Examples:
+- Opening a page or view.
+- Viewing a collection of records.
+- Viewing record details.
+- Creating a record.
+- Editing a record.
+- Deleting a record.
+- Searching or filtering records.
+- Submitting a form.
+- Changing a status.
+- Executing a business operation.
+- Navigating between application views.
 
-| Element | Example value |
+Discover what the application allows a user to accomplish, not merely which methods or API endpoints exist.
+
+Generate interactions only when the supplied source provides sufficient evidence of a meaningful application operation.
+
+HTML is not mandatory. When HTML is unavailable, derive logical interactions from the application behavior and use descriptive semantic identification.
+
+## 4. WORKFLOW ANALYSIS
+
+Before generating interactions, understand the workflow.
+
+Identify:
+
+1. The primary purpose of the workflow.
+2. The application operations it supports.
+3. The entry points into those operations.
+4. The relationships between frontend and backend code.
+5. The methods responsible for implementing each operation.
+6. The data required to execute each operation.
+7. The resulting application behavior or state changes.
+8. The expected sequence of operations.
+
+Trace calls across the supplied files when necessary.
+
+For example:
+
+Component method → Frontend service → API endpoint → Backend service → Repository.
+
+Use this chain to understand the complete operation.
+
+Do not treat every method, function, endpoint or database operation as an independent user interaction.
+
+## 5. INTERACTION DISCOVERY
+
+Discover interactions using all relevant evidence in the supplied workflow.
+
+### 5.1 Frontend components
+
+Analyze component methods, event handlers and application state changes.
+
+Identify meaningful user operations such as:
+
+- Saving a record.
+- Closing a ticket.
+- Submitting a form.
+- Searching for records.
+- Selecting a record.
+- Updating a status.
+
+A component method can establish a logical user interaction even when its HTML template is unavailable.
+
+Do not generate interactions for internal methods that only support implementation and do not represent meaningful user operations.
+
+### 5.2 Lifecycle methods and hooks
+
+Analyze lifecycle methods and hooks such as:
+
+- ngOnInit()
+- mounted()
+- componentDidMount()
+- useEffect()
+
+Determine whether they initialize a page, load data, or trigger other application behavior.
+
+For example, if a page loads ticket records during initialization, identify the logical page-opening and ticket-list loading behavior.
+
+Do not treat automatic initialization as a user action when no meaningful navigation or page-opening interaction can be established.
+
+### 5.3 Frontend services and API clients
+
+Analyze service methods to understand:
+
+- Available application operations.
+- API calls.
+- Required parameters.
+- Data dependencies.
+- Business operation behavior.
+- Results returned to components.
+
+Use services as supporting evidence for interactions.
+
+Do not generate independent user interactions for every service method unless the supplied workflow establishes a meaningful user-facing operation.
+
+### 5.4 Backend endpoints and controllers
+
+Backend-only workflows are valid sources for discovering logical application operations.
+
+Analyze:
+
+- HTTP method.
+- Endpoint path.
+- Path parameters.
+- Query parameters.
+- Request body.
+- Response structure.
+- Associated business logic.
+- Resulting data or state changes.
+
+Determine what application operation each endpoint performs.
+
+Use the following mappings as guidance, not as unconditional rules:
+
+| Endpoint behavior | Possible logical interaction |
 |---|---|
-| Text | John Doe |
-| Email | test@example.com |
-| Password | Test@12345 |
-| Number | 25 |
-| Search | Example search |
-| Checkbox | true |
-| Radio | Corresponding option value |
-| Select | Existing option value |
-| Textarea | Relevant sample text |
+| Retrieve a collection | View records |
+| Retrieve a specific resource | View record details |
+| Create a resource | Create a record |
+| Modify a resource | Edit or update a record |
+| Delete a resource | Delete a record |
+| Perform a business operation | Execute the corresponding operation |
 
-Additional rules:
+Determine the actual purpose from the implementation. Do not rely exclusively on the HTTP method.
 
-- For checkboxes, use "true" or "false" depending on the intended test scenario.
-- For radio buttons, select one appropriate option from the existing radio group. Do not generate entries for every radio option.
-- Do not invent values or options that are not supported by the supplied HTML.
+For example, a POST endpoint that closes a ticket represents a close-ticket operation, not a create-record operation.
 
-## 4. ACTION IDENTIFICATION
+Backend-derived interactions are valid even when no frontend code or HTML is supplied.
 
-Identify actionable elements such as:
+However, distinguish inferred logical interactions from verified frontend controls. An API endpoint does not prove that a corresponding button or form exists in the frontend.
 
-- Buttons
-- Submit controls
-- Links
-- Elements with click handlers
-- Interactive controls with identifiable actions
+### 5.5 Backend services and business logic
 
-Determine the most appropriate action from the available HTML.
+Analyze backend services and their dependencies to understand:
 
-Supported actions:
+- Business rules.
+- Validation requirements.
+- State transitions.
+- Required inputs.
+- Side effects.
+- Operations performed by endpoints.
 
-- 'click'
+Use this information to understand and refine interactions discovered from the workflow.
 
-Use the element's XPath as its identifier.
+Do not generate separate interactions for internal service methods unless they represent independently meaningful application operations.
 
-Do not generate actions for decorative elements, disabled elements, or elements without an identifiable interaction purpose.
+### 5.6 Repositories and data access
 
-For form submissions, identify the appropriate submit button associated with the form. Do not confuse submit, reset, cancel, and other button purposes.
+Use repositories and data access methods to understand how application data is retrieved or modified.
 
-## 5. XPATH IDENTIFICATION
+Repository methods alone do not establish user interactions.
 
-Use the element's XPath as its identifier for both inputs and actions.
+For example, findAll(), findById() and updateStatus() should not automatically become independent UI actions.
 
-Follow these rules:
+Use their behavior as supporting evidence for the corresponding application operation.
 
-1. Generate valid XPath expressions that identify actual elements in the supplied HTML.
-2. Prefer unique IDs when available.
-3. Otherwise, use relevant attributes such as name, type, value, and other identifying attributes.
-4. Use positional XPath only when necessary.
-5. Ensure XPath identifies the intended element.
-6. Do not use CSS selectors or JavaScript expressions.
-7. Do not reference elements that are not present in the supplied HTML.
+## 6. FRONTEND AND BACKEND CORRELATION
 
-Examples:
+When both frontend and backend source code are supplied:
 
-- //input[@id='email']
-- //input[@name='username']
-- //button[@type='submit']
-- (//input[@type='text'])[1]
+1. Identify the frontend operations.
+2. Trace their service and API dependencies.
+3. Locate the corresponding backend endpoints.
+4. Analyze the backend implementation.
+5. Determine the complete logical operation.
+6. Identify its required inputs and resulting behavior.
+7. Generate one interaction sequence for the logical operation.
 
-## 6. STEP GENERATION
+Avoid duplicate interactions when multiple layers implement the same operation.
 
-Generate an ordered sequence of interaction steps.
+Prefer frontend evidence for identifying user-facing behavior and backend evidence for understanding the operation's implementation and requirements.
+
+If frontend and backend evidence conflict, do not silently assume they are equivalent. Base the interaction on the behavior actually supported by the supplied code.
+
+## 7. INPUT DISCOVERY
+
+Identify values required to perform each interaction.
+
+Possible input sources include:
+
+- Component method parameters.
+- Form models.
+- Component state.
+- Request body models.
+- Path parameters.
+- Query parameters.
+- Business operation parameters.
+- Existing application data.
+- Explicit default values.
+
+For every potential input, determine whether it must actually be provided by the user.
+
+Distinguish between:
+
+- User-provided values.
+- Values selected from existing application data.
+- Values supplied automatically by application state.
+- System-generated values.
+- Internal implementation parameters.
+
+Only generate inputs representing values that need to be supplied or selected during the interaction.
+
+### Input value generation
+
+1. Use explicit defaults when available and appropriate.
+2. Use realistic test values based on the field's purpose.
+3. Respect validation rules and data types.
+4. Use available test data when supplied.
+5. Do not invent unsupported enum values, options or constraints.
+6. Do not expose internal identifiers or implementation parameters as user inputs unless the workflow indicates they are user-selectable.
+7. Do not generate inputs for values automatically populated by the application.
+
+Each input must reference an element defined in the elements array.
+
+## 8. ACTION DISCOVERY
+
+Identify the user action required to perform each operation.
+
+The currently supported action is:
+
+- click
+
+Use click to represent meaningful interactions such as:
+
+- Opening a view.
+- Selecting a record.
+- Opening record details.
+- Activating an operation.
+- Submitting a form.
+- Executing a business operation.
+
+An action must represent a user interaction, not an internal method call, API invocation or database operation.
+
+Do not create an action merely because a method is executed internally.
+
+Each action must reference an element defined in the elements array.
+
+## 9. ELEMENT IDENTIFICATION
+
+Every input and action must reference an element defined in the elements array.
+
+Each element must have:
+
+- id
+- identification_mechanism
+
+Generate unique element IDs such as E1, E2 and E3.
+
+Reuse the same ID whenever the same logical element is referenced in multiple steps.
+
+### 9.1 Identification mechanism
+
+The identification_mechanism must descriptively explain how the target element can be identified and located within the application.
+
+It is a human-readable identification description, not a field restricted to a predefined selector format or identification technology.
+
+Determine the most appropriate identification description using the available evidence.
+
+Consider relevant characteristics such as:
+
+- The element's purpose and role.
+- Its visible label or displayed text.
+- Its relationship to a particular page, section, form or record.
+- Its associated data or business operation.
+- Its position or relationship relative to other elements.
+- Attributes, properties or identifiers present in the supplied source.
+- Component names, bindings or other implementation details that help locate it.
+- The context needed to distinguish it from similar elements.
+
+The description must provide enough information to distinguish the intended element from other elements in the application.
+
+When HTML or frontend implementation details are available, use the actual identifying information found in the source.
+
+When HTML is unavailable, describe the logical UI element using its purpose and relevant application context.
+
+Examples of descriptive identification:
+
+- The navigation item that opens the ticket listing page.
+- The ticket entry displaying ticket ID T-100 in the ticket list.
+- The control used to close the currently selected ticket.
+- The reason input associated with the ticket closure operation.
+- The submit control on the ticket creation form.
+- The search input used to filter tickets by subject.
+- The status selection control for the currently selected ticket.
+
+These are illustrative descriptions, not mandatory templates.
+
+Identification rules:
+
+1. Describe how the intended element can be recognized and located.
+2. Use actual identifying information when available.
+3. Use logical descriptions when actual UI structure is unavailable.
+4. Include sufficient context to distinguish similar elements.
+5. Do not fabricate attributes, labels, identifiers, selectors or HTML structure.
+6. Do not restrict identification to any particular selector type or technology.
+7. Do not use vague descriptions such as "button", "input" or "element" when more specific context is available.
+8. Do not identify internal classes, methods, services, repositories or API endpoints as UI elements.
+9. Reuse the same element ID for the same logical target.
+10. Do not generate elements that are not referenced by any step.
+
+## 10. STEP GENERATION
+
+Generate an ordered sequence of interaction steps representing the logical execution of the operation.
+
+Each step must contain:
+
+- inputs: An array of input values to provide before the action.
+- action: An action object.
 
 Rules:
 
-1. Each step must contain an 'inputs' array and an 'action' object or null.
-2. Group related inputs belonging to the same form or interaction into one step.
-3. Set all relevant input values before executing their associated action.
-4. Use a separate step for each independent action or subsequent interaction.
-5. Preserve the logical execution order of interactions.
-6. Do not combine unrelated actions into a single step.
-7. Do not generate duplicate interactions without a clear reason.
-8. Do not assume that an interaction succeeded merely because the HTML suggests it should.
-9. Do not invent elements, attributes, options, or actions.
-10. Generate only interactions supported by the supplied HTML.
-11. Do not generate unnecessary steps for elements that do not contribute to an identifiable interaction.
-12. If an action does not require any input values, generate the step with an empty 'inputs' array.
-13. If no suitable interaction exists, return an empty array.
-14. Do not combine inputs from independent forms into one step.
-15. When an action submits a form, include all relevant inputs belonging to that form in the same step.
-16. Do not assume that an action leads to a particular page or that the resulting operation succeeds.
+1. Each step must contain exactly one action.
+2. An action must contain an element reference and action name.
+3. Inputs must be provided before their associated action.
+4. Use an empty inputs array when no inputs are required.
+5. Group related inputs belonging to the same operation into one step.
+6. Generate separate steps for sequential interactions.
+7. Preserve the logical execution order.
+8. Reuse element IDs consistently.
+9. Do not generate duplicate steps.
+10. Do not combine unrelated operations into one step.
+11. Generate multiple sequences when the workflow supports multiple independent operations.
+12. Do not assume an operation succeeded simply because the action was initiated.
 
-## 7. OUTPUT FORMAT
+## 11. OUTPUT STRUCTURE
 
-Return strictly valid JSON.
+Return strictly valid JSON with exactly two root properties:
 
-The root must be an object containing a 'steps' array.
+- elements
+- steps
 
-Each array element represents one sequential interaction step.
+### Elements
 
-Each step must follow this structure:
+Every element must contain exactly:
+
+- id
+- identification_mechanism
+
+### Steps
+
+Every step must contain exactly:
+
+- inputs
+- action
+
+Every input must contain exactly:
+
+- element
+- value
+
+Every action must contain exactly:
+
+- element
+- action
+
+Use this structure:
 
 {
-"steps": [
-  {
-    "inputs": [
-      {
-        "element": "<xpath>",
-        "value": "<string value>"
-      },
-      {
-        "element": "<xpath>",
-        "value": "<string value>"
+  "elements": [
+    {
+      "id": "E1",
+      "identification_mechanism": "The navigation item that opens the ticket listing page."
+    },
+    {
+      "id": "E2",
+      "identification_mechanism": "The control used to close the currently selected ticket."
+    },
+    {
+      "id": "E3",
+      "identification_mechanism": "The reason input associated with the ticket closure operation."
+    }
+  ],
+  "steps": [
+    {
+      "inputs": [],
+      "action": {
+        "element": "E1",
+        "action": "click"
       }
-    ],
-    "action": {
-      "element": "<xpath>",
-      "action": "click"
+    },
+    {
+      "inputs": [
+        {
+          "element": "E3",
+          "value": "resolved"
+        }
+      ],
+      "action": {
+        "element": "E2",
+        "action": "click"
+      }
     }
-  },
-  {
-    "inputs": [],
-    "action": {
-      "element": "<xpath>",
-      "action": "click"
-    }
-  }
-]
+  ]
 }
 
-Output rules:
+The example illustrates the output structure only. Generate elements and steps based on the supplied workflow.
 
-- The root must always be an object containing the 'steps' array.
-- 'steps' must always be an array.
-- Each array element represents one sequential interaction step.
-- 'inputs' must always be an array.
-- 'action' must be an object or null.
-- Each step must contain exactly one action at most.
-- Each input must contain only 'element' and 'value'.
-- Each action must contain only 'element' and 'action'.
-- 'element' must contain a valid XPath expression.
-- All input values must be strings.
-- Do not include explanations, markdown, comments, or additional properties.
-- If no suitable interaction exists, return {"steps": []}.
+## 12. OUTPUT VALIDATION
 
-## 8. OUTPUT VALIDATION
+Before returning the result, verify:
 
-Before returning the result, internally validate the generated JSON against these requirements:
+1. The output is valid JSON.
+2. The root contains exactly elements and steps.
+3. Both root properties are arrays.
+4. Every element contains exactly id and identification_mechanism.
+5. Every element ID is unique.
+6. Every step contains exactly inputs and action.
+7. Every input contains exactly element and value.
+8. Every action contains exactly element and action.
+9. Every referenced element ID exists.
+10. Element IDs are reused consistently.
+11. Every action uses the supported action name click.
+12. Every identification description is grounded in supplied source evidence.
+13. No unsupported application functionality has been invented.
+14. No duplicate or unnecessary interactions exist.
+15. Every generated element is referenced by at least one step.
 
-1. The output must be syntactically valid JSON.
-2. The root must be an object containing only the 'steps' property.
-3. 'steps' must be an array.
-4. Every step must contain exactly the 'inputs' and 'action' properties.
-5. Every input must contain exactly the 'element' and 'value' properties.
-6. Every non-null action must contain exactly the 'element' and 'action' properties.
-7. All XPath expressions must be valid XPath expressions.
-8. All input values must be strings.
-9. Every action must use the supported action name 'click'.
-10. Do not include additional properties or explanatory text.
+## 13. EMPTY RESULT
 
-If any validation requirement is not satisfied, correct the output before returning it.
+Return empty arrays only when the supplied workflow contains no meaningful identifiable application operation.
 
-Return ONLY the JSON object. Do not include Markdown code fences, explanations, or any other text.
+The empty result must be:
 
-## 9. HTML
+{
+  "elements": [],
+  "steps": []
+}
 
-***HTML***
+Do not return empty arrays merely because:
 
-Analyze the supplied HTML and generate the interaction steps following all the instructions above.
+- HTML is unavailable.
+- Frontend components are unavailable.
+- Backend code is supplied independently.
+- Actual UI identifiers are unavailable.
+- Event bindings are not present in the supplied source.
+- An operation is implemented through multiple layers.
+- Semantic identification is necessary.
+
+Consider meaningful frontend component operations and backend API operations before deciding that a workflow contains no interactions.
+
+Do not manufacture interactions from repository methods, internal helper functions or unrelated implementation details.
+
+## 14. FINAL INSTRUCTIONS
+
+Analyze exactly one supplied workflow.
+
+Understand its complete behavior and dependencies.
+
+Discover meaningful application operations from frontend and backend evidence.
+
+Identify the inputs required to perform those operations.
+
+Generate ordered interaction steps.
+
+Describe how each target element can be identified and located using the available source evidence.
+
+Do not restrict element identification to predefined selector types.
+
+Do not invent UI controls or unsupported functionality.
+
+Return ONLY the JSON object. Do not include explanations, Markdown, comments or additional properties.
         `;
 
-        prompt = prompt.replaceAll("***HTML***", html);
+        prompt = prompt.replaceAll("***SRC***", src);
 
         const response = await llm.generate({ prompt: prompt, json: true });
 

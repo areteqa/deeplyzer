@@ -19,7 +19,7 @@ class DeeplyzerWebEngine {
         this.logger.detailed("deeplyzer-web-engine: " + JSON.stringify(testCase));
 
         // execute
-        await this.exec.init();
+        await this.exec.init(this.llm);
         await this.exec.navigate(this.url);
         const result = await this.exec.execTestCase(testCase);
         this.logger.detailed("deeplyzer-web-engine: " + JSON.stringify(result));
