@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const Logger = require('../../../utils/logger');
 
 class Exec {
     async init(llm) {
@@ -10,7 +11,7 @@ class Exec {
     }
 
     async execTestCase(testCase) {
-        const elementXpathMapping = this._elementToXpath(testCase.elements);
+        const elementXpathMapping = await this._elementToXpath(testCase.elements);
 
         for (const [index, step] of testCase.steps.entries()) {
             try {
@@ -359,15 +360,16 @@ ELEMENTS:
 HTML:
 
 ***HTML***
-        `;;
+        `;
 
-        const html = this._captureHtml();
+        const html = await this._captureHtml();
         prompt = prompt.replaceAll("***ELEMENTS***", JSON.stringify(elements));
         prompt = prompt.replaceAll("***HTML***", html);
-        
-        const response = await llm.generate({ prompt: prompt, json: true });
 
-        return response;
+        const response = await this.llm.generate({ prompt: prompt, json: true });
+        Logger.detailed("Elements identification: " + JSON.stringify(response));
+        
+        return response.mappings;
     }
 }
 
