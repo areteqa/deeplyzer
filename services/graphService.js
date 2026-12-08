@@ -55,6 +55,7 @@ class GraphService {
         const sourceFiles = globals.config.sources;
 
         const exclusions = [...new Set([
+            "**/.*", "**/*.css", "**/*.sass",
             "**/*.png", "**/*.jpg", "**/*.jpeg", "**/*.gif", "**/*.bmp",
             "**/*.webp", "**/*.svg", "**/*.ico", "**/*.tif", "**/*.tiff",
             ...(globals.config.source_exclusions || []),
@@ -147,79 +148,134 @@ class GraphService {
     }
 
     async _buildExternalEdges() {
-        for (let i = 0; i < globals.graphs.length; i += this.batchSize) {
-            const batch = globals.graphs.slice(i, i + this.batchSize);
+        const progressBar = new cliProgress.SingleBar({
+            format: 'Building External Edges |{bar}| {percentage}% | {value}/{total} files | {filename}',
+            barCompleteChar: '\u2588',
+            barIncompleteChar: '\u2591',
+            hideCursor: true
+        });
 
-            await Promise.all(
-                batch.map(async (sourceGraph) => {
-                    const sourceFile = sourceGraph.file.path;
+        const totalFiles = globals.graphs.length;
 
-                    for (const node of sourceGraph.graph.nodes) {
-                        const patterns = node.external_dependants || [];
+        progressBar.start(totalFiles, 0, { filename: '' });
 
-                        if (!patterns.length) continue;
+        try {
+            for (let i = 0; i < totalFiles; i += this.batchSize) {
+                const batch = globals.graphs.slice(i, i + this.batchSize);
 
-                        const matches = this._searchSources(patterns, sourceFile);
+                await Promise.all(
+                    batch.map(async (sourceGraph) => {
+                        const sourceFile = sourceGraph.file.path;
 
-                        for (const match of matches) {
-                            const candidates = this._findCandidateNodes(match);
+                        try {
+                            // Group candidates by source node ID
+                            const candidateGroups = new Map();
 
-                            if (!candidates.length) continue;
+                            for (const node of sourceGraph.graph.nodes) {
+                                const patterns = node.external_dependants || [];
 
-                            const sourceNode = {
-                                id: node.id,
-                                source: this._getNodeSource(sourceFile, node)
+                                if (!patterns.length) continue;
+
+                                const matches = this._searchSources(patterns, sourceFile);
+
+                                for (const match of matches) {
+                                    const candidateNodes = this._findCandidateNodes(match);
+
+                                    if (!candidateNodes.length) continue;
+
+                                    if (!candidateGroups.has(node.id)) {
+                                        candidateGroups.set(node.id, {
+                                            source: {
+                                                id: node.id,
+                                                source: this._getNodeSource(sourceFile, node)
+                                            },
+                                            candidate: []
+                                        });
+                                    }
+
+                                    const group = candidateGroups.get(node.id);
+
+                                    const existingIds = new Set(group.candidate.map(candidate => candidate.id));
+
+                                    for (const candidate of candidateNodes) {
+                                        if (candidate.id === node.id) continue;
+                                        if (existingIds.has(candidate.id)) continue;
+
+                                        group.candidate.push({
+                                            id: candidate.id,
+                                            source: this._getNodeSource(candidate.file, candidate)
+                                        });
+
+                                        existingIds.add(candidate.id);
+                                    }
+                                }
+                            }
+
+                            const candidates = Array.from(candidateGroups.values())
+                                .filter(group => group.candidate.length > 0);
+
+                            if (candidates.length) {
+                                Logger.detailed("Connecting edges: " + sourceGraph.file.path);
+
+                                let prompt = PromptsUtil.read("graph.resolve_edges");
+
+                                prompt = prompt.replaceAll("***CANDIDATES***", JSON.stringify(candidates));
+                                
+                                Logger.detailed("Connect edges prompt: " + prompt);
+                                
+                                const result = await this.llm.generate({ prompt: prompt, json: true });
+
+                                Logger.detailed("Connect edges response: " + JSON.stringify(result));
+
+                                // Process all identified dependencies
+                                const edgeKeys = new Set(sourceGraph.graph.edges.map(edge => `${edge.node1}:${edge.node2}`));
+
+                                for (const match of result?.matches || []) {
+                                    const { sourceNodeId, selectedNodeId } = match;
+
+                                    if (!sourceNodeId || !selectedNodeId) continue;
+
+                                    const edgeKey = `${sourceNodeId}:${selectedNodeId}`;
+
+                                    if (edgeKeys.has(edgeKey)) continue;
+
+                                    sourceGraph.graph.edges.push({
+                                        node1: sourceNodeId,
+                                        node2: selectedNodeId
+                                    });
+
+                                    edgeKeys.add(edgeKey);
+                                }
+                            }
+
+                            // Save updated graph
+                            const sourceJson = {
+                                file: path.basename(sourceGraph.file.path),
+                                path: sourceGraph.file.path,
+                                purpose: sourceGraph.file.purpose,
+                                hash: sourceGraph.file.hash
                             };
 
-                            const candidateData = candidates.map(candidate => ({
-                                id: candidate.id,
-                                source: this._getNodeSource(candidate.file, candidate)
-                            }));
+                            this.fileUtil.saveJSON(sourceGraph.graphPath, {
+                                file: sourceJson,
+                                graph: sourceGraph.graph
+                            });
 
-                            let prompt = PromptsUtil.read("graph.resolve_edges");
-
-                            prompt = prompt.replaceAll(
-                                "***SOURCE_NODE***",
-                                JSON.stringify(sourceNode, null, 2)
+                        } catch (error) {
+                            console.error(
+                                `Failed to build external edges for ${sourceFile}:`,
+                                error
                             );
-
-                            prompt = prompt.replaceAll(
-                                "***CANDIDATES***",
-                                JSON.stringify(candidateData, null, 2)
-                            );
-
-                            const result = await this.llm.generate({ prompt: prompt, json: true });
-
-                            if (!result?.selectedNodeId) continue;
-
-                            const exists = sourceGraph.graph.edges.some(
-                                edge =>
-                                    edge.node1 === node.id &&
-                                    edge.node2 === result.selectedNodeId
-                            );
-
-                            if (exists) continue;
-
-                            sourceGraph.graph.edges.push({
-                                node1: node.id,
-                                node2: result.selectedNodeId
+                        } finally {
+                            progressBar.increment({
+                                filename: path.basename(sourceFile)
                             });
                         }
-                    }
-
-                    const sourceJson = { 
-                        file: path.basename(sourceGraph.file.path), 
-                        path: sourceGraph.file.path, 
-                        purpose: sourceGraph.file.purpose, 
-                        hash: sourceGraph.file.hash 
-                    };
-
-                    this.fileUtil.saveJSON(sourceGraph.graphPath, {
-                        file: sourceJson,
-                        graph: sourceGraph.graph
-                    });
-                })
-            );
+                    })
+                );
+            }
+        } finally {
+            progressBar.stop();
         }
     }
 
