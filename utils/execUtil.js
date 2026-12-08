@@ -42,20 +42,23 @@ class ExecUtil {
 
     async _exec(command, cwd) {
         try {
-            const { stdout, stderr } = await this.execAsync(command, {
+            const child = await this.execAsync(command, {
                 cwd,
                 shell: this.shell,
                 windowsHide: true,
                 maxBuffer: 10 * 1024 * 1024
             });
 
+            const { stdout, stderr } = await child;
+
             if (stdout) process.stdout.write(stdout);
             if (stderr) process.stderr.write(stderr);
 
             return {
                 success: true,
+                pid: child.child.pid,
                 stdout,
-                stderr
+                stderr                
             };
 
         } catch (error) {
@@ -63,6 +66,7 @@ class ExecUtil {
 
             return {
                 success: false,
+                pid: error.child?.pid || null,
                 stdout: error.stdout || "",
                 stderr: error.stderr || "",
                 error: error.message
@@ -129,8 +133,8 @@ class ExecUtil {
                 child.on("spawn", () => {
                     resolve({
                         success: true,
-                        detached: true,
-                        pid: child.pid
+                        pid: child.pid,
+                        detached: true
                     });
                 });
 
@@ -141,6 +145,34 @@ class ExecUtil {
                 });
             }
         });
+    }
+
+    async killProcesses(pids = []) {
+        const results = [];
+
+        for (const pid of pids) {
+            try {
+                if (this.platform === "win32") {
+                    await this.execAsync(`taskkill /PID ${pid} /T /F`, {
+                        shell: this.shell,
+                        windowsHide: true
+                    });
+                } else {
+                    process.kill(-pid, "SIGTERM");
+                }
+
+                results.push({ pid, success: true });
+
+            } catch (error) {
+                results.push({
+                    pid,
+                    success: false,
+                    error: error.message
+                });
+            }
+        }
+
+        return results;
     }
 
     getCommandOutput(command) {

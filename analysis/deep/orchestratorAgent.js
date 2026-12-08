@@ -59,6 +59,7 @@ class OrchestratorAgent {
     }
 
     async _runOpenPackageWorkflow(workflow, runner) {
+        const pids = [];
         // Step 1: setup runtime, run servers
         const commands = await this.runnerAgent.identifyRuntime(runner);
         const setup = await this.runnerAgent.setupRuntime(commands.runtimeCommands);
@@ -70,6 +71,9 @@ class OrchestratorAgent {
         if (commands.execCommands.length > 0) {
             for (const command of commands.execCommands) {
                 const result = await this.runnerAgent.execCommand(command, "", commands.execCommands);
+                if(!result.complete) return;
+
+                pids.push(...result.pids);                
             }
         }
 
@@ -91,7 +95,7 @@ class OrchestratorAgent {
             return conclusion;
         }
 
-        // TODO: STOP ALL PROCESSES
+        await execUtil.killProcesses(pids);
     }
 }
 

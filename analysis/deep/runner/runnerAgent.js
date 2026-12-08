@@ -3,7 +3,6 @@ const PromptsUtil = require('../../../utils/promptsUtil');
 const Logger = require('../../../utils/logger');
 const globals = require('../../../globals');
 const execUtil = require('../../../utils/execUtil');
-const os = require("os");
 
 class RunnerAgent {
     constructor() {
@@ -65,7 +64,7 @@ class RunnerAgent {
     }
 
     async execCommand(command, id, allCommands) {
-        let result = null, results = [], complete = false;
+        let result = null, results = [], complete = false, pids = [];
         let cmd = typeof command === "string" ? { detached: false, cmd: command } : command;
         let cmds = [cmd];
 
@@ -97,6 +96,7 @@ class RunnerAgent {
 
             for(const cmd of cmds) {
                 result = await execUtil.exec(cmd.cmd, id, cmd.detached);
+                pids.push(result.pid);
                 results.push({ command: cmd, result: result });
             }
 
@@ -105,7 +105,7 @@ class RunnerAgent {
             if (assessment) { complete = true; break; }
         }
 
-        return { complete: complete }
+        return { complete: complete, pids: pids }
     }
 
     async setupOpenPackage(packageName, installations) {
