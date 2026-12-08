@@ -64,7 +64,7 @@ class RunnerAgent {
     }
 
     async execCommand(command, id, allCommands) {
-        let result = null, results = [], complete = false, pids = [];
+        let result = null, results = [], complete = false, pids = [], stdouts = [];
         let cmd = typeof command === "string" ? { detached: false, cmd: command } : command;
         let cmds = [cmd];
 
@@ -97,6 +97,7 @@ class RunnerAgent {
             for(const cmd of cmds) {
                 result = await execUtil.exec(cmd.cmd, id, cmd.detached);
                 pids.push(result.pid);
+                stdouts.push(result.stdout);
                 results.push({ command: cmd, result: result });
             }
 
@@ -105,7 +106,7 @@ class RunnerAgent {
             if (assessment) { complete = true; break; }
         }
 
-        return { complete: complete, pids: pids }
+        return { complete: complete, pids: pids, stdouts: stdouts }
     }
 
     async setupOpenPackage(packageName, installations) {

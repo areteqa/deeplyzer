@@ -59,7 +59,7 @@ class OrchestratorAgent {
     }
 
     async _runOpenPackageWorkflow(workflow, runner) {
-        const pids = [];
+        const pids = [], stdouts = [];
         // Step 1: setup runtime, run servers
         const commands = await this.runnerAgent.identifyRuntime(runner);
         const setup = await this.runnerAgent.setupRuntime(commands.runtimeCommands);
@@ -73,7 +73,8 @@ class OrchestratorAgent {
                 const result = await this.runnerAgent.execCommand(command, "", commands.execCommands);
                 if(!result.complete) return;
 
-                pids.push(...result.pids);                
+                pids.push(...result.pids);        
+                stdouts.push(...result.stdouts);        
             }
         }
 
@@ -88,7 +89,7 @@ class OrchestratorAgent {
             instance.logger = Logger;
             instance.llm = new LLM(globals.config.llm);
             instance.src = workflow.src;
-            instance.url = "http://localhost:8080/"; // TODO
+            instance.stdouts = stdouts;
 
             const conclusion = await instance.start();
 

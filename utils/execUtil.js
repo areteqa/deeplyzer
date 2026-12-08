@@ -134,13 +134,17 @@ class ExecUtil {
                     resolve({
                         success: true,
                         pid: child.pid,
-                        detached: true
+                        detached: true,
+                        stdout,
+                        stderr
                     });
                 });
 
             } catch (error) {
                 resolve({
                     success: false,
+                    stdout: "",
+                    stderr: "",
                     error: error.message
                 });
             }
