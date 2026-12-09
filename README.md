@@ -1,7 +1,7 @@
 ![Deeplyzer Logo](img/logo.png)
 # Deeplyzer
 
-### Deep analysis of software beyond static code analysis.
+### Find real issues! No fancy automation anymore.
 
 ## The Problem
 
